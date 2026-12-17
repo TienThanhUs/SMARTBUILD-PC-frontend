@@ -1,22 +1,20 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import { authApi } from '../../api/auth'
+import { Link, useSearchParams } from 'react-router'
 import { FormError } from '../../components/FormError'
 import { PasswordInput } from '../../components/PasswordInput'
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
-  const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [submitting] = useState(false)
 
   if (!token) {
     return (
       <div className="space-y-4">
-        <FormError message="Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." />
+        <FormError message="Chức năng chưa được hỗ trợ" />
         <Link to="/forgot-password" className="text-sm font-medium text-brand-600 hover:underline">
           Gửi lại liên kết
         </Link>
@@ -24,26 +22,9 @@ export function ResetPasswordPage() {
     )
   }
 
-  const onSubmit = async (e) => {
+  const onSubmit = (e) => {
     e.preventDefault()
-    if (password.length < 8) {
-      setError('Mật khẩu mới cần ít nhất 8 ký tự.')
-      return
-    }
-    if (password !== confirm) {
-      setError('Hai mật khẩu không khớp.')
-      return
-    }
-    setError('')
-    setSubmitting(true)
-    try {
-      await authApi.resetPassword(token, password)
-      navigate('/login', { replace: true })
-    } catch (err) {
-      setError(err.message ?? 'Không thể đặt lại mật khẩu. Vui lòng thử lại.')
-    } finally {
-      setSubmitting(false)
-    }
+    setError('Chức năng chưa được hỗ trợ')
   }
 
   return (

@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
-import { CheckIcon, ShoppingCartIcon } from './Icons'
+import { AlertCircleIcon, CheckIcon, ShoppingCartIcon } from './Icons'
 import { formatCurrencyVND } from '../utils/format'
 
 function getSpecsSummary(specs) {
@@ -17,7 +16,7 @@ function getSpecsSummary(specs) {
       return `${specs.chipset} · ${specs.vramGb}GB ${specs.vramType || ''} · ${specs.lengthMm ? `${specs.lengthMm}mm` : ''}`
     }
     if (specs.ramType && specs.capacityGb) {
-      return `${specs.ramType} · ${specs.capacityGb}GB · ${specs.busSpeed}MHz ${specs.rgb ? '· RGB' : ''}`
+      return `${specs.ramType} · ${specs.capacityGb}GB · ${specs.busSpeed}MHz${specs.rgb ? ' · RGB' : ''}`
     }
     if (specs.wattage) {
       return `${specs.wattage}W · ${specs.efficiency} · ${specs.modularity}`
@@ -36,53 +35,36 @@ function getSpecsSummary(specs) {
   return null
 }
 
-export function ProductCard({ product, onAddToCart }) {
-  const [added, setAdded] = useState(false)
-
-  const handleAddToCart = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setAdded(true)
-    if (onAddToCart) {
-      onAddToCart(product)
-    }
-    setTimeout(() => {
-      setAdded(false)
-    }, 1600)
-  }
-
+export function ProductCard({ product }) {
   const {
     id,
     name,
     categoryName,
+    categoryCode,
     category,
     specs,
     price,
-    originalPrice,
+    stockQuantity,
+    status,
     imageUrl,
     image_url,
-    badge,
   } = product
 
-  const displayCategory = categoryName || category || ''
-  const displayImage = image_url || imageUrl || 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
+  const displayCategory = categoryName || categoryCode || category || ''
+  const displayImage =
+    imageUrl ||
+    image_url ||
+    'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
   const displaySpecs = getSpecsSummary(specs)
+  const inStock = status !== 'OUT_OF_STOCK' && (stockQuantity === undefined || stockQuantity > 0)
 
   return (
-    <div className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-brand-400 hover:shadow-md bg-white">
-      {/* Product Image & Badges */}
-      <Link to={`/products/${id}`} className="relative block aspect-square w-full overflow-hidden bg-slate-50 p-4">
-        {badge && (
-          <span className="absolute left-3 top-3 z-10 rounded-md bg-brand-600 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-white shadow-sm">
-            {badge}
-          </span>
-        )}
-        {displayCategory && (
-          <span className="absolute right-3 top-3 z-10 rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-brand-700 shadow-xs ring-1 ring-slate-200/60 backdrop-blur-xs">
-            {displayCategory}
-          </span>
-        )}
-
+    <article className="card group flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md">
+      {/* Khung ảnh tỷ lệ đồng nhất, dùng object-contain */}
+      <Link
+        to={`/products/${id}`}
+        className="relative block aspect-square w-full overflow-hidden bg-surface-muted p-4"
+      >
         <img
           src={displayImage}
           alt={name}
@@ -95,78 +77,83 @@ export function ProductCard({ product, onAddToCart }) {
         />
       </Link>
 
-      {/* Card Content */}
-      <div className="flex flex-1 flex-col p-4">
-        {/* Specs snippet */}
-        {displaySpecs && (
-          <p className="mb-1 text-xs font-medium text-slate-500 line-clamp-1" title={displaySpecs}>
-            {displaySpecs}
-          </p>
-        )}
+      {/* Nội dung card */}
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        {/* Nhóm 1: Danh mục + Tên sản phẩm + Thông số phụ */}
+        <div className="space-y-1.5">
+          {displayCategory && (
+            <span className="inline-block rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
+              {displayCategory}
+            </span>
+          )}
+          <h3 className="text-base font-semibold leading-snug text-ink">
+            <Link
+              to={`/products/${id}`}
+              className="line-clamp-2 transition hover:text-brand-600"
+              title={name}
+            >
+              {name}
+            </Link>
+          </h3>
+          {displaySpecs && (
+            <p className="line-clamp-1 text-xs text-text-muted" title={displaySpecs}>
+              {displaySpecs}
+            </p>
+          )}
+        </div>
 
-        {/* Title */}
-        <Link
-          to={`/products/${id}`}
-          className="font-semibold text-ink line-clamp-2 transition hover:text-brand-600 leading-snug"
-          title={name}
-        >
-          {name}
-        </Link>
-
-        {/* Bottom Section: Price & Add to Cart button */}
-        <div className="mt-auto pt-4 flex items-end justify-between gap-2 border-t border-slate-100">
-          <div>
-            <div className="text-base font-bold text-brand-600 sm:text-lg">
+        {/* Nhóm 2 (đáy card): Giá + Tồn kho + Nút Sắp có (disabled, trung tính) */}
+        <div className="mt-auto space-y-3 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-base font-bold tabular-nums text-ink sm:text-lg">
               {formatCurrencyVND(price)}
             </div>
-            {originalPrice && originalPrice > price && (
-              <div className="text-xs text-slate-400 line-through">
-                {formatCurrencyVND(originalPrice)}
-              </div>
+            {inStock ? (
+              <span className="badge-success">
+                <CheckIcon className="size-3.5" />
+                <span>Còn hàng</span>
+              </span>
+            ) : (
+              <span className="badge-error">
+                <AlertCircleIcon className="size-3.5" />
+                <span>Hết hàng</span>
+              </span>
             )}
           </div>
 
           <button
             type="button"
-            onClick={handleAddToCart}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 ${
-              added
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-brand-50 text-brand-700 hover:bg-brand-600 hover:text-white'
-            }`}
-            aria-label={`Thêm ${name} vào giỏ`}
-            title={added ? 'Đã thêm vào giỏ!' : 'Thêm vào giỏ'}
+            disabled
+            aria-label={`Thêm ${name} vào giỏ (Sắp có)`}
+            title="Chức năng giỏ hàng sắp ra mắt"
+            className="btn-coming-soon w-full"
           >
-            {added ? (
-              <>
-                <CheckIcon className="size-4" />
-                <span>Đã thêm</span>
-              </>
-            ) : (
-              <>
-                <ShoppingCartIcon className="size-4" />
-                <span>Thêm</span>
-              </>
-            )}
+            <ShoppingCartIcon className="size-4" />
+            <span>Sắp có</span>
           </button>
         </div>
       </div>
-    </div>
+    </article>
   )
 }
 
-// Skeleton loader component during data fetch
 export function ProductCardSkeleton() {
   return (
-    <div className="card flex flex-col overflow-hidden animate-pulse bg-white">
-      <div className="aspect-square w-full bg-slate-200/80" />
-      <div className="p-4 space-y-3">
-        <div className="h-3 w-1/3 bg-slate-200 rounded" />
-        <div className="h-4 w-full bg-slate-200 rounded" />
-        <div className="h-4 w-2/3 bg-slate-200 rounded" />
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-          <div className="h-5 w-24 bg-slate-200 rounded" />
-          <div className="h-8 w-16 bg-slate-200 rounded" />
+    <div className="card flex h-full flex-col overflow-hidden animate-pulse">
+      <div className="aspect-square w-full bg-surface-muted" />
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="space-y-2">
+          <div className="h-5 w-24 rounded bg-surface-muted" />
+          <div className="h-5 w-full rounded bg-surface-muted" />
+          <div className="h-5 w-3/4 rounded bg-surface-muted" />
+          <div className="h-3.5 w-2/3 rounded bg-surface-muted" />
+        </div>
+        <div className="mt-auto space-y-3 border-t border-border pt-3">
+          <div className="flex items-center justify-between">
+            <div className="h-6 w-28 rounded bg-surface-muted" />
+            <div className="h-5 w-20 rounded-full bg-surface-muted" />
+          </div>
+          <div className="h-11 w-full rounded-xl bg-surface-muted" />
         </div>
       </div>
     </div>

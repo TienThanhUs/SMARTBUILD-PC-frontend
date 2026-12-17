@@ -1,26 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { authApi } from '../../api/auth'
 import { FormError } from '../../components/FormError'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
-  const [message, setMessage] = useState('')
+  const [message] = useState('')
   const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [submitting] = useState(false)
 
-  const onSubmit = async (e) => {
+  const onSubmit = (e) => {
     e.preventDefault()
-    setError('')
-    setSubmitting(true)
-    try {
-      const data = await authApi.forgotPassword(email)
-      setMessage(data.message || 'Chúng tôi đã gửi liên kết đặt lại mật khẩu đến email của bạn.')
-    } catch (err) {
-      setError(err.message ?? 'Không tìm thấy tài khoản với email này.')
-    } finally {
-      setSubmitting(false)
-    }
+    setError('Chức năng chưa được hỗ trợ')
   }
 
   return (

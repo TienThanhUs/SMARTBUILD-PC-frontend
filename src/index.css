@@ -3,34 +3,80 @@
 @theme {
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
 
+  /* 60% Nền trung tính sáng */
+  --color-bg: #f8fafc;
+
+  /* 30% Bề mặt & Viền */
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Chữ (đảm bảo tương phản >= 4.5:1 trên nền sáng) */
+  --color-ink: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #475569;
+
+  /* 10% Màu nhấn thương hiệu */
   --color-brand-50: #eef6ff;
   --color-brand-100: #d9eaff;
   --color-brand-500: #2f7cf6;
   --color-brand-600: #1d63e0;
   --color-brand-700: #1a4fb5;
-  --color-ink: #0f172a;
+
+  /* Ngữ nghĩa trạng thái */
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-success-text: #15803d;
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #b91c1c;
+
+  /* Khoảng cách & Bo góc dùng chung */
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
 }
 
 @layer base {
   body {
-    @apply bg-slate-50 text-ink antialiased;
+    @apply bg-bg text-ink antialiased leading-relaxed;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted;
+  }
+  .btn-coming-soon {
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-muted px-3.5 py-2 text-xs font-medium text-text-muted cursor-not-allowed;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+    @apply min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-text-muted/75 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-sm font-medium text-text-secondary;
   }
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-border bg-surface shadow-xs;
+  }
+  .badge-success {
+    @apply inline-flex items-center gap-1 rounded-full border border-success-border bg-success-bg px-2.5 py-0.5 text-xs font-medium text-success-text;
+  }
+  .badge-error {
+    @apply inline-flex items-center gap-1 rounded-full border border-error-border bg-error-bg px-2.5 py-0.5 text-xs font-medium text-error-text;
   }
 }

@@ -6,7 +6,7 @@ import { AuthContext } from './AuthContext'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() =>
-    tokenStorage.getAccessToken() ? tokenStorage.getUser() : null,
+    tokenStorage.getToken() ? tokenStorage.getUser() : null,
   )
 
   useEffect(() => {
@@ -18,16 +18,14 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (credentials) => {
     const session = await authApi.login(credentials)
     tokenStorage.setSession(session)
-    setUser(session.user)
-    return session.user
+    const loggedInUser = tokenStorage.getUser()
+    setUser(loggedInUser)
+    return loggedInUser
   }, [])
 
-  const logout = useCallback(async () => {
-    const refreshToken = tokenStorage.getRefreshToken()
+  const logout = useCallback(() => {
     tokenStorage.clear()
     setUser(null)
-    // Backend is stateless; revoking the refresh token is best-effort.
-    if (refreshToken) await authApi.logout(refreshToken).catch(() => {})
   }, [])
 
   const updateUser = useCallback((next) => {

@@ -8,9 +8,12 @@ import { MainLayout } from './layouts/MainLayout'
 import { StatusPage } from './pages/StatusPage'
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 import { LoginPage } from './pages/auth/LoginPage'
+import { ProfilePage } from './pages/auth/ProfilePage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
+import { AiBuilderPage } from './pages/shop/AiBuilderPage'
 import { HomePage } from './pages/shop/HomePage'
+import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
 
 // Routes follow the "URL liên quan" column of SmartBuildPC_API_List.
@@ -36,7 +39,11 @@ export const router = createBrowserRouter([
       { path: '/products', element: <ProductsPage /> },
       {
         path: '/products/:id',
-        element: todo('Chi tiết sản phẩm', ['GET /products/{id}', 'GET /products/{id}/reviews', 'POST /cart/items']),
+        element: <ProductDetailPage />,
+      },
+      {
+        path: '/ai-builder',
+        element: <AiBuilderPage />,
       },
       { path: '/combos', element: todo('Combo PC', ['GET /combos', 'POST /cart/items']) },
       { path: '/combos/:id', element: todo('Chi tiết combo', ['GET /combos/{id}']) },
@@ -46,21 +53,13 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/profile',
-            element: todo('Hồ sơ cá nhân', ['GET /users/me', 'PUT /users/me', 'PUT /users/me/password']),
+            element: <ProfilePage />,
           },
         ],
       },
       {
         element: <RequireAuth roles={[CUSTOMER]} />,
         children: [
-          {
-            path: '/ai-builder',
-            element: todo('AI PC Builder', [
-              'POST /ai-builder/build',
-              'POST /ai-builder/validate',
-              'POST /ai-builder/builds/{buildId}/add-to-cart',
-            ]),
-          },
           {
             path: '/cart',
             element: todo('Giỏ hàng', [
