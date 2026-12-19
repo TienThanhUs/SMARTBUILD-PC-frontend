@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { AccountMenu } from '../components/AccountMenu'
+import { CartNavLink } from '../components/CartNavLink'
 import { Logo } from '../components/Logo'
 
 const NAV_ITEMS = [
@@ -31,7 +32,7 @@ export function MainLayout() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-            <NavLink to="/cart" className={navClass}>Giỏ hàng</NavLink>
+            <CartNavLink className={navClass} />
             <AccountMenu />
           </div>
         </div>

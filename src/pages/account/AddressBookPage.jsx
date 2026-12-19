@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { addressApi, formatAddress } from '../../api/addresses'
 import { AddressForm } from '../../components/AddressForm'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FormError } from '../../components/FormError'
 
 export function AddressBookPage() {
@@ -10,6 +11,7 @@ export function AddressBookPage() {
   const [actionError, setActionError] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | address id
   const [busyId, setBusyId] = useState(null)
+  const [pendingDelete, setPendingDelete] = useState(null)
 
   const load = useCallback(async () => {
     try {
@@ -50,9 +52,10 @@ export function AddressBookPage() {
     }
   }
 
-  const handleDelete = (address) => {
-    if (!window.confirm(`Xóa địa chỉ của ${address.receiverName}?`)) return
-    runAction(address, () => addressApi.remove(address.id), 'Không xóa được địa chỉ.')
+  const confirmDelete = async () => {
+    const address = pendingDelete
+    await runAction(address, () => addressApi.remove(address.id), 'Không xóa được địa chỉ.')
+    setPendingDelete(null)
   }
 
   const handleSetDefault = (address) =>
@@ -152,7 +155,7 @@ export function AddressBookPage() {
                       type="button"
                       className="btn-ghost text-error-text hover:bg-error-bg"
                       disabled={busyId === address.id}
-                      onClick={() => handleDelete(address)}
+                      onClick={() => setPendingDelete(address)}
                     >
                       Xóa
                     </button>
@@ -163,6 +166,16 @@ export function AddressBookPage() {
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Xóa địa chỉ này?"
+        message={pendingDelete ? `${pendingDelete.receiverName} · ${formatAddress(pendingDelete)}` : ''}
+        confirmLabel="Xóa địa chỉ"
+        busy={Boolean(pendingDelete) && busyId === pendingDelete.id}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   )
 }

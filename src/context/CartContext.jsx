@@ -1,6 +1,6 @@
 /* oxlint-disable react/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { EMPTY_CART, cartApi, couponApi, normalizeCart, normalizeCoupon, withCoupon } from '../api/cart'
+import { EMPTY_CART, cartApi, couponApi, normalizeCart, normalizeCoupon, withCoupon, withItems } from '../api/cart'
 import { useAuth } from '../auth/AuthContext'
 import { ROLES } from '../auth/roles'
 
@@ -114,7 +114,8 @@ export function CartProvider({ children }) {
 
     let ignore = false
     let done = false
-    validateCoupon(couponCode, subtotal)
+    // Chờ người dùng bấm +/- xong mới kiểm tra lại, tránh gọi API mỗi lần bấm.
+    const timer = setTimeout(() => validateCoupon(couponCode, subtotal)
       .then((next) => {
         done = true
         if (!ignore) setCoupon(next)
@@ -125,9 +126,10 @@ export function CartProvider({ children }) {
         if (ignore || err.status === 0) return
         setCoupon(null)
         setCouponNotice(`Đã gỡ mã ${couponCode}: ${err.message}`)
-      })
+      }), 400)
     return () => {
       ignore = true
+      clearTimeout(timer)
       // Bị hủy giữa chừng thì cho phép lần chạy sau kiểm tra lại cùng mã/tổng tiền.
       if (!done && validatedFor.current === key) validatedFor.current = null
     }
@@ -151,21 +153,45 @@ export function CartProvider({ children }) {
     [requireCustomer, applyResult],
   )
 
-  const updateQty = useCallback(
-    async (cartItemId, quantity) => {
+  // Cập nhật lạc quan: đổi giỏ ở client ngay, rồi mới gọi API.
+  // Bấm nhanh nhiều lần thì chỉ nhận response của lần bấm cuối (tránh response cũ ghi đè);
+  // lỗi thì tải lại giỏ từ server để quay về trạng thái thật.
+  const mutationSeq = useRef(0)
+  const optimistic = useCallback(
+    async (changeItems, request) => {
       requireCustomer()
-      if (quantity < 1) return applyResult(await cartApi.removeItem(cartItemId))
-      return applyResult(await cartApi.updateItem(cartItemId, quantity))
+      const seq = ++mutationSeq.current
+      setServerCart((current) => withItems(current, changeItems(current.items)))
+      try {
+        const data = await request()
+        if (seq !== mutationSeq.current) return null
+        return applyResult(data)
+      } catch (err) {
+        if (seq === mutationSeq.current) refreshCart().catch(() => {})
+        throw err
+      }
     },
-    [requireCustomer, applyResult],
+    [requireCustomer, applyResult, refreshCart],
   )
 
   const removeItem = useCallback(
-    async (cartItemId) => {
-      requireCustomer()
-      return applyResult(await cartApi.removeItem(cartItemId))
+    (cartItemId) =>
+      optimistic(
+        (items) => items.filter((item) => item.id !== cartItemId),
+        () => cartApi.removeItem(cartItemId),
+      ),
+    [optimistic],
+  )
+
+  const updateQty = useCallback(
+    (cartItemId, quantity) => {
+      if (quantity < 1) return removeItem(cartItemId)
+      return optimistic(
+        (items) => items.map((item) => (item.id === cartItemId ? { ...item, quantity } : item)),
+        () => cartApi.updateItem(cartItemId, quantity),
+      )
     },
-    [requireCustomer, applyResult],
+    [optimistic, removeItem],
   )
 
   const applyCoupon = useCallback(

@@ -1,13 +1,66 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { addressApi, formatAddress } from '../../api/addresses'
 import { orderApi } from '../../api/orders'
 import { AddressForm } from '../../components/AddressForm'
+import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { FormError } from '../../components/FormError'
+import { CheckIcon, ChevronLeftIcon } from '../../components/Icons'
+import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
 import { OrderSummary } from '../../components/OrderSummary'
-import { ChevronLeftIcon } from '../../components/Icons'
 import { useCart } from '../../context/CartContext'
 import { formatCurrencyVND } from '../../utils/format'
+
+const REDIRECT_DELAY_MS = 2500
+
+function OrderSuccess({ order, onView }) {
+  useEffect(() => {
+    const timer = setTimeout(onView, REDIRECT_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [onView])
+
+  return (
+    <div className="space-y-6">
+      <CheckoutSteps current={3} />
+      <section className="card mx-auto flex max-w-lg flex-col items-center gap-5 p-8 text-center motion-safe:animate-pop-in sm:p-10">
+        <span className="grid size-16 place-items-center rounded-full bg-success-bg text-success-text ring-8 ring-success-bg/50">
+          <CheckIcon className="size-8" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold">Đặt hàng thành công!</h1>
+          <p className="mt-2 text-sm text-text-muted">
+            Cảm ơn bạn đã mua sắm tại SmartBuild PC. Đơn hàng đang chờ xác nhận.
+          </p>
+        </div>
+        <dl className="w-full space-y-2 rounded-xl bg-surface-muted p-4 text-sm">
+          {order.code && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-text-muted">Mã đơn hàng</dt>
+              <dd className="font-semibold text-ink">#{order.code}</dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-3">
+            <dt className="text-text-muted">Tổng thanh toán</dt>
+            <dd className="font-semibold text-brand-600">{formatCurrencyVND(order.total)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-text-muted">Thanh toán</dt>
+            <dd className="font-medium text-ink">Khi nhận hàng (COD)</dd>
+          </div>
+        </dl>
+        <div className="flex w-full flex-col gap-3 sm:flex-row">
+          <button type="button" className="btn-primary flex-1" onClick={onView}>
+            Xem đơn hàng
+          </button>
+          <Link to="/products" className="btn-secondary flex-1">
+            Tiếp tục mua sắm
+          </Link>
+        </div>
+        <p className="text-xs text-text-muted" role="status">Đang chuyển tới chi tiết đơn hàng...</p>
+      </section>
+    </div>
+  )
+}
 
 export function CheckoutPage() {
   const navigate = useNavigate()
@@ -20,8 +73,9 @@ export function CheckoutPage() {
   const [addingAddress, setAddingAddress] = useState(false)
   const [note, setNote] = useState('')
   const [placing, setPlacing] = useState(false)
-  const [placed, setPlaced] = useState(false)
+  const [placed, setPlaced] = useState(null) // { id, code, total } khi đặt hàng xong
   const [submitError, setSubmitError] = useState('')
+  const errorRef = useRef(null)
 
   const loadAddresses = useCallback(async (preferId) => {
     try {
@@ -65,27 +119,46 @@ export function CheckoutPage() {
         note,
       })
       const orderId = result?.orderId ?? result?.id
-      setPlaced(true)
+      setPlaced({
+        id: orderId,
+        code: result?.orderCode ?? result?.code ?? orderId,
+        total: Number(result?.total ?? result?.finalAmount ?? cart.total),
+      })
       clearCart()
-      navigate(orderId ? `/orders/${orderId}` : '/orders', { replace: true })
     } catch (err) {
       setSubmitError(err.message || 'Không đặt được đơn hàng.')
       setPlacing(false)
+      // Trên mobile khung tóm tắt nằm cuối trang: cuộn tới lỗi để người dùng thấy.
+      requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
     }
+  }
+
+  const placedId = placed?.id
+  const viewOrder = useCallback(() => {
+    navigate(placedId ? `/orders/${placedId}` : '/orders', { replace: true })
+  }, [navigate, placedId])
+
+  if (placed) {
+    return <OrderSuccess order={placed} onView={viewOrder} />
   }
 
   if (!placed && cartReady && cart.items.length === 0) {
     return <Navigate to="/cart" replace />
   }
 
+  const canPlace = !placing && Boolean(selectedId) && addressStatus === 'success'
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28 lg:pb-0">
       <Link to="/cart" className="btn-ghost -ml-3 inline-flex">
         <ChevronLeftIcon className="size-4" />
         <span>Quay lại giỏ hàng</span>
       </Link>
 
-      <h1 className="text-2xl font-bold">Thanh toán</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold">Thanh toán</h1>
+        <CheckoutSteps current={2} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
         <div className="space-y-6">
@@ -209,18 +282,28 @@ export function CheckoutPage() {
 
           {couponNotice && <p role="status" className="text-sm text-text-muted">{couponNotice}</p>}
 
-          <FormError message={submitError} />
+          <div ref={errorRef}>
+            <FormError message={submitError} />
+          </div>
 
           <button
             type="button"
-            className="btn-primary w-full"
-            disabled={placing || !selectedId || addressStatus !== 'success'}
+            className="btn-primary hidden w-full lg:inline-flex"
+            disabled={!canPlace}
             onClick={handlePlaceOrder}
           >
             {placing ? 'Đang đặt hàng...' : 'Đặt hàng'}
           </button>
         </aside>
       </div>
+
+      <MobileCheckoutBar
+        total={cart.total}
+        discount={cart.discountAmount}
+        actionLabel={placing ? 'Đang đặt...' : 'Đặt hàng'}
+        onAction={handlePlaceOrder}
+        disabled={!canPlace}
+      />
     </div>
   )
 }

@@ -97,6 +97,19 @@ export function normalizeCart(raw) {
   }
 }
 
+// Tính lại giỏ ở client sau khi đổi items (dùng cho cập nhật lạc quan trước khi API trả về).
+export function withItems(cart, items) {
+  const next = items.map((item) => ({ ...item, subtotal: item.unitPrice * item.quantity }))
+  const subtotal = next.reduce((sum, item) => sum + item.subtotal, 0)
+  return {
+    ...cart,
+    items: next,
+    subtotal,
+    total: subtotal,
+    totalQuantity: next.reduce((sum, item) => sum + item.quantity, 0),
+  }
+}
+
 export function withCoupon(cart, coupon) {
   const discountAmount = calcDiscount(coupon, cart.subtotal)
   return { ...cart, coupon, discountAmount, total: cart.subtotal - discountAmount }

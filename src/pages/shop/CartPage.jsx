@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { CheckoutSteps } from '../../components/CheckoutSteps'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FormError } from '../../components/FormError'
 import { ShoppingCartIcon, XIcon } from '../../components/Icons'
+import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
 import { OrderSummary } from '../../components/OrderSummary'
 import { useCart } from '../../context/CartContext'
 import { describeCoupon, formatCurrencyVND } from '../../utils/format'
@@ -9,15 +12,28 @@ import { describeCoupon, formatCurrencyVND } from '../../utils/format'
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
 
-function CartRow({ item, busy, onQty, onRemove }) {
+function RemoveButton({ item, onRemove, className = '' }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Xóa ${item.name} khỏi giỏ`}
+      onClick={() => onRemove(item)}
+      className={`size-10 shrink-0 place-items-center rounded-xl text-text-muted transition hover:bg-error-bg hover:text-error-text ${className}`}
+    >
+      <XIcon />
+    </button>
+  )
+}
+
+function CartRow({ item, onQty, onRemove }) {
   const maxQty = Number.isFinite(item.stockQuantity) ? item.stockQuantity : undefined
 
   return (
-    <li className="flex gap-4 py-4">
+    <li className="flex gap-3 py-4 sm:gap-4">
       <img
         src={item.imageUrl || FALLBACK_IMG}
         alt={item.name}
-        className="size-20 shrink-0 rounded-xl bg-surface-muted object-contain p-2"
+        className="size-16 shrink-0 rounded-xl bg-surface-muted object-contain p-2 sm:size-20"
         onError={(event) => {
           event.currentTarget.onerror = null
           event.currentTarget.src = FALLBACK_IMG
@@ -25,35 +41,39 @@ function CartRow({ item, busy, onQty, onRemove }) {
       />
 
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          {item.itemType === 'PRODUCT' ? (
-            <Link to={`/products/${item.itemId}`} className="font-semibold text-ink hover:text-brand-700">
-              {item.name}
-            </Link>
-          ) : (
-            <p className="font-semibold text-ink">{item.name}</p>
-          )}
-          <p className="mt-0.5 text-sm text-text-muted">{formatCurrencyVND(item.unitPrice)}</p>
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            {item.itemType === 'PRODUCT' ? (
+              <Link to={`/products/${item.itemId}`} className="font-semibold text-ink hover:text-brand-700">
+                {item.name}
+              </Link>
+            ) : (
+              <p className="font-semibold text-ink">{item.name}</p>
+            )}
+            <p className="mt-0.5 text-sm text-text-muted">{formatCurrencyVND(item.unitPrice)}</p>
+          </div>
+          {/* Mobile: nút xóa nằm cạnh tên để hàng điều khiển bên dưới đủ chỗ */}
+          <RemoveButton item={item} onRemove={onRemove} className="-mr-2 -mt-2 grid sm:hidden" />
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="inline-flex items-center rounded-xl border border-border-strong">
+        <div className="flex items-center justify-between gap-3 sm:justify-end sm:gap-4">
+          <div className="inline-flex shrink-0 items-center rounded-xl border border-border-strong">
             <button
               type="button"
               aria-label="Giảm số lượng"
-              disabled={busy || item.quantity <= 1}
+              disabled={item.quantity <= 1}
               onClick={() => onQty(item, item.quantity - 1)}
               className="grid size-10 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
             >
               −
             </button>
-            <span className="w-10 text-center text-sm font-semibold" aria-live="polite">
+            <span className="w-9 text-center text-sm font-semibold" aria-live="polite">
               {item.quantity}
             </span>
             <button
               type="button"
               aria-label="Tăng số lượng"
-              disabled={busy || (maxQty !== undefined && item.quantity >= maxQty)}
+              disabled={maxQty !== undefined && item.quantity >= maxQty}
               onClick={() => onQty(item, item.quantity + 1)}
               className="grid size-10 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
             >
@@ -61,17 +81,9 @@ function CartRow({ item, busy, onQty, onRemove }) {
             </button>
           </div>
 
-          <strong className="w-28 text-right">{formatCurrencyVND(item.subtotal)}</strong>
+          <strong className="whitespace-nowrap text-right sm:w-28">{formatCurrencyVND(item.subtotal)}</strong>
 
-          <button
-            type="button"
-            aria-label={`Xóa ${item.name} khỏi giỏ`}
-            disabled={busy}
-            onClick={() => onRemove(item)}
-            className="btn-ghost size-10 px-0 text-text-muted hover:text-error-text"
-          >
-            <XIcon />
-          </button>
+          <RemoveButton item={item} onRemove={onRemove} className="hidden sm:grid" />
         </div>
       </div>
     </li>
@@ -81,22 +93,26 @@ function CartRow({ item, busy, onQty, onRemove }) {
 export function CartPage() {
   const navigate = useNavigate()
   const { cart, loading, error, couponNotice, updateQty, removeItem, applyCoupon, removeCoupon, refreshCart } = useCart()
-  const [busyId, setBusyId] = useState(null)
+  const [pendingRemove, setPendingRemove] = useState(null)
   const [actionError, setActionError] = useState('')
   const [code, setCode] = useState('')
   const [couponBusy, setCouponBusy] = useState(false)
   const [couponError, setCouponError] = useState('')
 
-  const run = async (id, action) => {
-    setBusyId(id)
+  // Giỏ đã đổi ngay ở client (cập nhật lạc quan); lỗi thì context tự tải lại giỏ thật.
+  const run = async (action) => {
     setActionError('')
     try {
       await action()
     } catch (err) {
       setActionError(err.message || 'Không cập nhật được giỏ hàng.')
-    } finally {
-      setBusyId(null)
     }
+  }
+
+  const confirmRemove = () => {
+    const item = pendingRemove
+    setPendingRemove(null)
+    run(() => removeItem(item.id))
   }
 
   const handleApply = async (event) => {
@@ -162,8 +178,13 @@ export function CartPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Giỏ hàng</h1>
+    <div className="space-y-6 pb-28 lg:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold">
+          Giỏ hàng <span className="text-base font-medium text-text-muted">({cart.totalQuantity} sản phẩm)</span>
+        </h1>
+        <CheckoutSteps current={1} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
         <section className="card p-5">
@@ -173,9 +194,8 @@ export function CartPage() {
               <CartRow
                 key={item.id}
                 item={item}
-                busy={busyId === item.id}
-                onQty={(row, qty) => run(row.id, () => updateQty(row.id, qty))}
-                onRemove={(row) => run(row.id, () => removeItem(row.id))}
+                onQty={(row, qty) => run(() => updateQty(row.id, qty))}
+                onRemove={setPendingRemove}
               />
             ))}
           </ul>
@@ -205,7 +225,7 @@ export function CartPage() {
             ) : (
               <form onSubmit={handleApply} className="mt-3 flex gap-2">
                 <input
-                  className="input uppercase"
+                  className="input min-w-0 uppercase"
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
                   placeholder="Nhập mã"
@@ -224,11 +244,27 @@ export function CartPage() {
 
           <OrderSummary cart={cart} />
 
-          <button type="button" className="btn-primary w-full" onClick={() => navigate('/checkout')}>
+          <button type="button" className="btn-primary hidden w-full lg:inline-flex" onClick={() => navigate('/checkout')}>
             Tiến hành đặt hàng
           </button>
         </aside>
       </div>
+
+      <MobileCheckoutBar
+        total={cart.total}
+        discount={cart.discountAmount}
+        actionLabel="Đặt hàng"
+        onAction={() => navigate('/checkout')}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title="Xóa sản phẩm khỏi giỏ?"
+        message={pendingRemove ? `"${pendingRemove.name}" sẽ bị xóa khỏi giỏ hàng.` : ''}
+        confirmLabel="Xóa"
+        onConfirm={confirmRemove}
+        onCancel={() => setPendingRemove(null)}
+      />
     </div>
   )
 }
