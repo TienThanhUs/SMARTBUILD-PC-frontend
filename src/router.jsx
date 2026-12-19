@@ -12,6 +12,7 @@ import { ProfilePage } from './pages/auth/ProfilePage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { AiBuilderPage } from './pages/shop/AiBuilderPage'
+import { CheckoutResultPage } from './pages/shop/CheckoutResultPage'
 import { HomePage } from './pages/shop/HomePage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
@@ -45,6 +46,10 @@ export const router = createBrowserRouter([
         path: '/ai-builder',
         element: <AiBuilderPage />,
       },
+      {
+        path: '/checkout/result',
+        element: <CheckoutResultPage />,
+      },
       { path: '/combos', element: todo('Combo PC', ['GET /combos', 'POST /cart/items']) },
       { path: '/combos/:id', element: todo('Chi tiết combo', ['GET /combos/{id}']) },
 
@@ -71,7 +76,6 @@ export const router = createBrowserRouter([
             ]),
           },
           { path: '/checkout', element: todo('Thanh toán', ['GET /addresses', 'POST /orders/checkout']) },
-          { path: '/checkout/result', element: todo('Kết quả thanh toán', ['POST /payments']) },
           { path: '/orders', element: todo('Đơn hàng của tôi', ['GET /orders/my']) },
           {
             path: '/orders/:id',
