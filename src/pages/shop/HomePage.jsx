@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { catalogApi } from '../../api/catalog'
@@ -10,6 +11,7 @@ import {
 } from '../../components/Icons'
 import { HeroIllustration } from '../../components/HeroIllustration'
 import { ProductCard, ProductCardSkeleton } from '../../components/ProductCard'
+import { unwrapPage } from '../../types/store'
 
 const HIGHLIGHTS = [
   {
@@ -37,25 +39,44 @@ const HIGHLIGHTS = [
 
 export function HomePage() {
   const [products, setProducts] = useState([])
-  const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error'
+  const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
     let ignore = false
 
-    catalogApi
-      .getProducts({ page: 0, size: 8, sortBy: 'id', sortDir: 'asc' })
-      .then((data) => {
+    async function loadProducts() {
+      setStatus('loading')
+      setError('')
+
+      try {
+        const data = await catalogApi.getProducts({
+          page: 0,
+          size: 8,
+        })
+
         if (ignore) return
-        setProducts(data?.products ?? [])
+
+        const page = unwrapPage(data)
+
+        const normalizedProducts = page.items
+          .filter((product) => product.status !== 'DISCONTINUED')
+          .filter((product) => product.id !== undefined && product.id !== null)
+
+        setProducts(normalizedProducts)
         setStatus('success')
-      })
-      .catch((err) => {
+      } catch (err) {
         if (ignore) return
-        setError(err.message || 'Không thể tải danh sách linh kiện nổi bật.')
+
+        setError(
+          err.message || 'Không thể tải danh sách linh kiện nổi bật.'
+        )
         setStatus('error')
-      })
+      }
+    }
+
+    loadProducts()
 
     return () => {
       ignore = true
@@ -63,14 +84,12 @@ export function HomePage() {
   }, [reloadCount])
 
   const handleRetry = useCallback(() => {
-    setStatus('loading')
-    setError('')
-    setReloadCount((c) => c + 1)
+    setReloadCount((count) => count + 1)
   }, [])
 
   return (
     <div className="space-y-14">
-      {/* 1. HERO BANNER: Bề mặt sạch, 1 nút chính + 1 nút phụ */}
+      {/* 1. HERO BANNER */}
       <section className="card overflow-hidden p-6 sm:p-10 lg:p-12">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7 space-y-5">
@@ -85,7 +104,9 @@ export function HomePage() {
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
-              SmartBuild PC tự động kiểm tra tương thích giữa CPU, Mainboard, RAM và VGA, hạn chế nghẽn cổ chai và giao máy lắp ráp hoàn thiện tận nơi.
+              SmartBuild PC tự động kiểm tra tương thích giữa CPU,
+              Mainboard, RAM và VGA, hạn chế nghẽn cổ chai và giao máy
+              lắp ráp hoàn thiện tận nơi.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -93,6 +114,7 @@ export function HomePage() {
                 <SparklesIcon className="size-4" />
                 <span>Thử AI Builder</span>
               </Link>
+
               <Link to="/products" className="btn-secondary px-5">
                 <span>Xem linh kiện</span>
                 <ArrowRightIcon className="size-4" />
@@ -108,10 +130,14 @@ export function HomePage() {
 
       {/* 2. 3 CARD CHỨC NĂNG */}
       <section aria-labelledby="highlights-heading" className="space-y-6">
-        <h2 id="highlights-heading" className="sr-only">Tính năng nổi bật</h2>
+        <h2 id="highlights-heading" className="sr-only">
+          Tính năng nổi bật
+        </h2>
+
         <div className="grid gap-6 sm:grid-cols-3">
           {HIGHLIGHTS.map((item) => {
             const IconComponent = item.icon
+
             return (
               <Link
                 key={item.to}
@@ -129,6 +155,7 @@ export function HomePage() {
                 <h3 className="text-lg font-bold text-ink transition group-hover:text-brand-600">
                   {item.title}
                 </h3>
+
                 <p className="mt-2 text-sm leading-relaxed text-text-muted">
                   {item.text}
                 </p>
@@ -147,14 +174,22 @@ export function HomePage() {
       <section aria-labelledby="featured-heading" className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
-            <h2 id="featured-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            <h2
+              id="featured-heading"
+              className="text-2xl font-bold tracking-tight text-ink sm:text-3xl"
+            >
               Linh kiện nổi bật
             </h2>
+
             <p className="text-sm leading-relaxed text-text-muted">
               Được bảo hành chính hãng và đồng bộ với thuật toán kiểm tra tương thích
             </p>
           </div>
-          <Link to="/products" className="btn-secondary self-start sm:self-auto">
+
+          <Link
+            to="/products"
+            className="btn-secondary self-start sm:self-auto"
+          >
             <span>Xem tất cả linh kiện</span>
             <ArrowRightIcon className="size-4" />
           </Link>
@@ -162,8 +197,8 @@ export function HomePage() {
 
         {status === 'loading' && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <ProductCardSkeleton key={idx} />
+            {Array.from({ length: 8 }).map((_, index) => (
+              <ProductCardSkeleton key={index} />
             ))}
           </div>
         )}
@@ -171,7 +206,12 @@ export function HomePage() {
         {status === 'error' && (
           <div className="card p-6 space-y-4">
             <FormError message={error} />
-            <button type="button" onClick={handleRetry} className="btn-primary">
+
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="btn-primary"
+            >
               Thử lại
             </button>
           </div>
@@ -186,7 +226,10 @@ export function HomePage() {
         {status === 'success' && products.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard
+                key={product.id}
+                product={product}
+              />
             ))}
           </div>
         )}

@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { catalogApi } from '../../api/catalog'
-import { FormError } from '../../components/FormError'
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  SearchIcon,
-  XIcon,
-} from '../../components/Icons'
+import { unwrapPage } from '../../types/store'
+import { useCart } from '../../context/CartContext'
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from '../../components/Icons'
 import { ProductCard, ProductCardSkeleton } from '../../components/ProductCard'
 
 const CATEGORIES = [
@@ -17,406 +14,508 @@ const CATEGORIES = [
   { key: 'RAM', label: 'Bộ nhớ RAM' },
   { key: 'GPU', label: 'Card đồ họa' },
   { key: 'PSU', label: 'Nguồn máy tính' },
-  { key: 'STORAGE', label: 'Ổ cứng SSD' },
+  { key: 'STORAGE', label: 'Ổ cứng' },
   { key: 'CASE', label: 'Vỏ máy tính' },
   { key: 'COOLER', label: 'Tản nhiệt' },
 ]
 
 const SORT_OPTIONS = [
-  { value: 'id:asc', label: 'Mặc định (Nổi bật)' },
-  { value: 'price:asc', label: 'Giá: Thấp đến cao' },
-  { value: 'price:desc', label: 'Giá: Cao đến thấp' },
-  { value: 'name:asc', label: 'Tên: A → Z' },
+  { value: 'featured', label: 'Mặc định (Nổi bật)' },
+  { value: 'price-asc', label: 'Giá: Thấp đến cao' },
+  { value: 'price-desc', label: 'Giá: Cao đến thấp' },
+  { value: 'name-asc', label: 'Tên: A → Z' },
 ]
 
-const SOCKET_OPTIONS = ['', 'LGA1700', 'AM4', 'AM5']
 const ITEMS_PER_PAGE = 12
 
 export function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialCategory = (searchParams.get('category') || 'ALL').toUpperCase()
+  const [rawProducts, setRawProducts] = useState([])
+  const [categories, setCategories] = useState(CATEGORIES)
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
 
-  const [products, setProducts] = useState([])
-  const [totalItems, setTotalItems] = useState(0)
+  const [selectedCategory, setSelectedCategory] = useState(
+    searchParams.get('category') || 'ALL',
+  )
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
+  const [debouncedQuery, setDebouncedQuery] = useState(searchParams.get('q') || '')
+  const [sortBy, setSortBy] = useState('featured')
+
+  const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error'
-  const [error, setError] = useState('')
+  const [totalElements, setTotalElements] = useState(0)
 
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [socketFilter, setSocketFilter] = useState('')
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
-  const [sortOption, setSortOption] = useState('id:asc')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [reloadCount, setReloadCount] = useState(0)
+  const [color, setColor] = useState('')
+  const [toastMessage, setToastMessage] = useState('')
 
   const listTopRef = useRef(null)
+  const { addToCart } = useCart()
 
-  // Debounce từ khóa tìm kiếm 250ms để tránh gọi API liên tục khi gõ
+  useEffect(() => {
+    let active = true
+
+    catalogApi.getCategories()
+      .then((data) => {
+        if (!active) return
+
+        const list = Array.isArray(data)
+          ? data
+          : data?.items ?? data?.content ?? data?.categories ?? []
+
+        if (list.length > 0) {
+          setCategories([
+            { key: 'ALL', label: 'Tất cả linh kiện' },
+            ...list.map((category) => ({
+              key: category.code ?? category.categoryCode,
+              label:
+                category.name ??
+                category.displayName ??
+                category.code ??
+                category.categoryCode,
+              count: Number(category.productCount ?? category.count ?? 0),
+            })),
+          ])
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery)
       setCurrentPage(1)
-    }, 250)
+    }, 300)
+
     return () => clearTimeout(timer)
   }, [searchQuery])
 
-  // Gọi API lọc & phân trang từ Backend
   useEffect(() => {
-    let ignore = false
+    let active = true
 
-    const [sortBy, sortDir] = sortOption.split(':')
+    setLoading(true)
+    setErrorMessage('')
+
     const params = {
       page: currentPage - 1,
       size: ITEMS_PER_PAGE,
-      sortBy,
-      sortDir,
     }
-    if (selectedCategory && selectedCategory !== 'ALL') {
-      params.category = selectedCategory
+
+    if (selectedCategory !== 'ALL') {
+      params.categoryCode = selectedCategory
     }
+
     if (debouncedQuery.trim()) {
-      params.keyword = debouncedQuery.trim()
+      params.q = debouncedQuery.trim()
     }
-    if (socketFilter) {
-      params.socket = socketFilter
-    }
+
     if (minPrice !== '') {
       params.minPrice = Number(minPrice)
     }
+
     if (maxPrice !== '') {
       params.maxPrice = Number(maxPrice)
     }
 
-    catalogApi
-      .getProducts(params)
+    if (color.trim()) {
+      params.color = color.trim()
+    }
+
+    catalogApi.getProducts(params)
       .then((data) => {
-        if (ignore) return
-        setProducts(data?.products ?? [])
-        setTotalItems(data?.totalItems ?? 0)
-        setTotalPages(Math.max(1, data?.totalPages ?? 1))
-        setError('')
-        setStatus('success')
+        if (!active) return
+
+        const page = unwrapPage(data)
+
+        setRawProducts(page.items)
+        setTotalPages(Math.max(1, page.totalPages || 1))
+        setTotalElements(page.totalElements || page.items.length)
       })
-      .catch((err) => {
-        if (ignore) return
-        setError(err.message || 'Không thể tải danh sách linh kiện.')
-        setStatus('error')
+      .catch((error) => {
+        if (!active) return
+
+        setRawProducts([])
+        setTotalPages(1)
+        setTotalElements(0)
+        setErrorMessage(error.message || 'Không thể tải danh sách sản phẩm.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
-      ignore = true
+      active = false
     }
-  }, [selectedCategory, debouncedQuery, socketFilter, minPrice, maxPrice, sortOption, currentPage, reloadCount])
+  }, [
+    selectedCategory,
+    debouncedQuery,
+    minPrice,
+    maxPrice,
+    color,
+    currentPage,
+  ])
 
-  const handleRetry = useCallback(() => {
-    setStatus('loading')
-    setError('')
-    setReloadCount((c) => c + 1)
-  }, [])
+  const paginatedProducts = useMemo(() => {
+    const items = [...rawProducts]
 
-  const handlePageChange = (newPage) => {
-    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return
-    setStatus('loading')
-    setCurrentPage(newPage)
-    if (listTopRef.current) {
-      listTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (sortBy === 'price-asc') {
+      items.sort((a, b) => Number(a.price) - Number(b.price))
+    } else if (sortBy === 'price-desc') {
+      items.sort((a, b) => Number(b.price) - Number(a.price))
+    } else if (sortBy === 'name-asc') {
+      items.sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), 'vi'),
+      )
     }
+
+    return items
+  }, [rawProducts, sortBy])
+
+  const categoryCounts = useMemo(
+    () => ({
+      ALL: totalElements,
+      ...Object.fromEntries(categories.map((category) => [
+        category.key,
+        category.count ?? 0,
+      ])),
+    }),
+    [categories, totalElements],
+  )
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === currentPage) return
+
+    setCurrentPage(page)
+    listTopRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
   }
 
-  const handleSelectCategory = (catKey) => {
-    setStatus('loading')
-    setSelectedCategory(catKey)
+  const handleSelectCategory = (key) => {
+    setSelectedCategory(key)
     setCurrentPage(1)
-    if (catKey === 'ALL') {
-      searchParams.delete('category')
+
+    const next = new URLSearchParams(searchParams)
+
+    if (key === 'ALL') {
+      next.delete('category')
     } else {
-      searchParams.set('category', catKey)
+      next.set('category', key)
     }
-    setSearchParams(searchParams, { replace: true })
+
+    setSearchParams(next, { replace: true })
   }
 
   const handleClearFilters = () => {
-    setStatus('loading')
     setSelectedCategory('ALL')
     setSearchQuery('')
     setDebouncedQuery('')
-    setSocketFilter('')
+    setSortBy('featured')
     setMinPrice('')
     setMaxPrice('')
-    setSortOption('id:asc')
+    setColor('')
     setCurrentPage(1)
     setSearchParams({}, { replace: true })
   }
 
+  const handleAddToCart = async (product) => {
+    if (
+      product.status !== 'ACTIVE' ||
+      Number(product.stockQuantity ?? product.stock ?? 0) <= 0
+    ) {
+      setToastMessage('Sản phẩm hiện không có sẵn để mua.')
+      window.setTimeout(() => setToastMessage(''), 2500)
+      return
+    }
+
+    try {
+      await addToCart(product)
+
+      setToastMessage(
+        `Đã thêm "${String(product.name || 'Sản phẩm').slice(0, 30)}" vào giỏ hàng`,
+      )
+    } catch (error) {
+      setToastMessage(error.message || 'Không thể thêm sản phẩm vào giỏ hàng.')
+    }
+
+    window.setTimeout(() => setToastMessage(''), 2500)
+  }
+
   return (
     <div className="space-y-8" ref={listTopRef}>
-      {/* HEADER */}
-      <div className="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl border border-brand-200 bg-white/95 px-4 py-3 text-sm font-medium text-brand-900 shadow-xl backdrop-blur-md transition-all animate-in slide-in-from-bottom-5">
+          <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
+            <span className="size-1.5 rounded-full bg-brand-600" />
+            <span>Kho linh kiện chính hãng · 60 sản phẩm chuẩn tương thích</span>
+          </div>
+
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Linh Kiện Máy Tính
           </h1>
-          <p className="text-sm leading-relaxed text-text-muted">
-            Lọc theo danh mục, socket, khoảng giá và sắp xếp trực tiếp từ hệ thống
+
+          <p className="mt-1 text-sm text-slate-500">
+            Dữ liệu linh kiện được tuyển chọn phổ biến nhất tại thị trường Việt Nam
           </p>
         </div>
 
-        <div className="text-sm font-medium text-text-muted tabular-nums">
-          Tìm thấy <span className="font-semibold text-ink">{totalItems}</span> sản phẩm
+        <div className="text-xs font-medium text-slate-500">
+          Hiển thị{' '}
+          <span className="font-semibold text-brand-600">
+            {rawProducts.length}
+          </span>{' '}
+          / {totalElements} sản phẩm
         </div>
       </div>
 
-      {/* SEARCH & FILTER CONTROLS */}
-      <section aria-label="Bộ lọc sản phẩm" className="card space-y-5 p-5 sm:p-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
-          {/* Tìm kiếm */}
-          <div className="sm:col-span-2 lg:col-span-4">
-            <label htmlFor="productSearch" className="label">
-              Tìm kiếm
-            </label>
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
-              <input
-                id="productSearch"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setStatus('loading')
-                  setSearchQuery(e.target.value)
-                }}
-                placeholder="Tên linh kiện (RTX 4060, i5-13400F...)"
-                className="input pl-10 pr-11"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatus('loading')
-                    setSearchQuery('')
-                  }}
-                  className="absolute right-0 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-text-muted hover:text-ink"
-                  aria-label="Xóa từ khóa tìm kiếm"
-                >
-                  <XIcon className="size-4" />
-                </button>
-              )}
-            </div>
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Tìm theo tên linh kiện, chipset (RTX 4060, i5-13400F...), socket..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            />
+
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                title="Xóa tìm kiếm"
+              >
+                <XIcon className="size-4" />
+              </button>
+            )}
           </div>
 
-          {/* Socket */}
-          <div className="lg:col-span-2">
-            <label htmlFor="socketFilter" className="label">
-              Socket
-            </label>
-            <select
-              id="socketFilter"
-              value={socketFilter}
-              onChange={(e) => {
-                setStatus('loading')
-                setSocketFilter(e.target.value)
-                setCurrentPage(1)
-              }}
-              className="input cursor-pointer"
+          <div className="flex items-center gap-2 shrink-0">
+            <label
+              htmlFor="sortSelect"
+              className="text-xs font-medium text-slate-500 whitespace-nowrap"
             >
-              <option value="">Tất cả Socket</option>
-              {SOCKET_OPTIONS.filter(Boolean).map((s) => (
-                <option key={s} value={s}>
-                  Socket {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Giá từ */}
-          <div className="lg:col-span-2">
-            <label htmlFor="minPriceFilter" className="label">
-              Giá từ (₫)
+              Sắp xếp:
             </label>
-            <input
-              id="minPriceFilter"
-              type="number"
-              min="0"
-              step="100000"
-              placeholder="VD: 2000000"
-              value={minPrice}
-              onChange={(e) => {
-                setStatus('loading')
-                setMinPrice(e.target.value)
-                setCurrentPage(1)
-              }}
-              className="input tabular-nums"
-            />
-          </div>
 
-          {/* Giá đến */}
-          <div className="lg:col-span-2">
-            <label htmlFor="maxPriceFilter" className="label">
-              Giá đến (₫)
-            </label>
-            <input
-              id="maxPriceFilter"
-              type="number"
-              min="0"
-              step="100000"
-              placeholder="VD: 15000000"
-              value={maxPrice}
-              onChange={(e) => {
-                setStatus('loading')
-                setMaxPrice(e.target.value)
-                setCurrentPage(1)
-              }}
-              className="input tabular-nums"
-            />
-          </div>
-
-          {/* Sắp xếp */}
-          <div className="sm:col-span-2 lg:col-span-2">
-            <label htmlFor="sortSelect" className="label">
-              Sắp xếp
-            </label>
             <select
               id="sortSelect"
-              value={sortOption}
-              onChange={(e) => {
-                setStatus('loading')
-                setSortOption(e.target.value)
-                setCurrentPage(1)
-              }}
-              className="input cursor-pointer"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-xs outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 cursor-pointer"
             >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Danh mục */}
-        <div className="space-y-2 border-t border-border pt-4">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Danh mục linh kiện
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((cat) => {
-              const isActive = selectedCategory === cat.key
-              return (
-                <button
-                  key={cat.key}
-                  type="button"
-                  onClick={() => handleSelectCategory(cat.key)}
-                  aria-pressed={isActive}
-                  className={`inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((category) => {
+            const count = categoryCounts[category.key] || 0
+            const isActive = selectedCategory === category.key
+
+            return (
+              <button
+                key={category.key}
+                type="button"
+                onClick={() => handleSelectCategory(category.key)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                  isActive
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200/80 hover:bg-slate-50 hover:text-ink'
+                }`}
+              >
+                <span>{category.label}</span>
+
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
                     isActive
-                      ? 'bg-brand-600 text-white shadow-xs'
-                      : 'border border-border bg-surface-muted text-text-secondary hover:bg-border/60 hover:text-ink'
+                      ? 'bg-white/25 text-white'
+                      : 'bg-slate-100 text-slate-500'
                   }`}
                 >
-                  {cat.label}
-                </button>
-              )
-            })}
-          </div>
+                  {count}
+                </span>
+              </button>
+            )
+          })}
         </div>
-      </section>
+      </div>
 
-      {/* CONTENT */}
-      {status === 'loading' && (
+      <div className="flex flex-wrap gap-2">
+        <input
+          aria-label="Giá tối thiểu"
+          type="number"
+          min="0"
+          value={minPrice}
+          onChange={(event) => {
+            setMinPrice(event.target.value)
+            setCurrentPage(1)
+          }}
+          placeholder="Giá từ"
+          className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        />
+
+        <input
+          aria-label="Giá tối đa"
+          type="number"
+          min="0"
+          value={maxPrice}
+          onChange={(event) => {
+            setMaxPrice(event.target.value)
+            setCurrentPage(1)
+          }}
+          placeholder="Giá đến"
+          className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        />
+
+        <input
+          aria-label="Màu sắc"
+          value={color}
+          onChange={(event) => {
+            setColor(event.target.value)
+            setCurrentPage(1)
+          }}
+          placeholder="Màu sắc"
+          className="w-36 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        />
+
+        <button
+          type="button"
+          onClick={handleClearFilters}
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+        >
+          Xóa bộ lọc
+        </button>
+      </div>
+
+      {errorMessage && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {errorMessage}
+        </p>
+      )}
+
+      {loading ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <ProductCardSkeleton key={i} />
+          {Array.from({ length: 8 }).map((_, index) => (
+            <ProductCardSkeleton key={index} />
           ))}
         </div>
-      )}
-
-      {status === 'error' && (
-        <div className="card p-6 space-y-4">
-          <FormError message={error} />
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={handleRetry} className="btn-primary">
-              Thử lại
-            </button>
-            <button type="button" onClick={handleClearFilters} className="btn-secondary">
-              Xóa bộ lọc
-            </button>
-          </div>
-        </div>
-      )}
-
-      {status === 'success' && products.length > 0 && (
+      ) : paginatedProducts.length > 0 ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+          {paginatedProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onAddToCart={handleAddToCart}
+            />
           ))}
         </div>
-      )}
-
-      {status === 'success' && products.length === 0 && (
-        <div className="card flex flex-col items-center justify-center py-16 px-4 text-center">
-          <div className="mb-3 rounded-full bg-surface-muted p-3 text-text-muted">
+      ) : (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
+          <div className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-400">
             <SearchIcon className="size-6" />
           </div>
-          <h2 className="text-base font-bold text-ink">Không tìm thấy linh kiện phù hợp</h2>
-          <p className="mt-1 max-w-sm text-sm leading-relaxed text-text-muted">
-            Thử điều chỉnh từ khóa, khoảng giá hoặc chọn lại danh mục để xem các sản phẩm khác.
+
+          <h3 className="mt-4 text-base font-bold text-ink">
+            Không tìm thấy linh kiện phù hợp
+          </h3>
+
+          <p className="mt-1 max-w-sm text-sm text-slate-500">
+            Không có sản phẩm nào khớp với từ khóa &ldquo;{debouncedQuery}&rdquo; trong danh mục hiện tại.
           </p>
+
           <button
             type="button"
             onClick={handleClearFilters}
-            className="btn-primary mt-5"
+            className="mt-5 rounded-lg bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
           >
             Xóa bộ lọc & Xem tất cả
           </button>
         </div>
       )}
 
-      {/* PAGINATION */}
-      {status === 'success' && totalPages > 1 && (
-        <nav aria-label="Phân trang sản phẩm" className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary transition hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
-            aria-label="Trang trước"
-          >
-            <ChevronLeftIcon className="size-4" />
-          </button>
+      {totalPages > 1 && (
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-200/80 pt-6 sm:flex-row">
+          <div className="text-xs text-slate-500">
+            Đang hiển thị{' '}
+            <span className="font-semibold text-ink">
+              {(currentPage - 1) * ITEMS_PER_PAGE + 1}
+            </span>{' '}
+            -{' '}
+            <span className="font-semibold text-ink">
+              {Math.min(currentPage * ITEMS_PER_PAGE, totalElements)}
+            </span>{' '}
+            trong tổng số{' '}
+            <span className="font-semibold text-ink">{totalElements}</span>{' '}
+            sản phẩm
+          </div>
 
-          {Array.from({ length: totalPages }).map((_, idx) => {
-            const pageNum = idx + 1
-            const isCurrent = pageNum === currentPage
-            return (
-              <button
-                key={pageNum}
-                type="button"
-                onClick={() => handlePageChange(pageNum)}
-                aria-current={isCurrent ? 'page' : undefined}
-                className={`inline-flex size-11 items-center justify-center rounded-xl text-sm font-semibold tabular-nums transition cursor-pointer ${
-                  isCurrent
-                    ? 'bg-brand-600 text-white shadow-xs'
-                    : 'border border-border bg-surface text-text-secondary hover:bg-surface-muted'
-                }`}
-              >
-                {pageNum}
-              </button>
-            )
-          })}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Trang trước"
+              title="Trang trước"
+            >
+              <ChevronLeftIcon className="size-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage === totalPages}
-            className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary transition hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
-            aria-label="Trang sau"
-          >
-            <ChevronRightIcon className="size-4" />
-          </button>
-        </nav>
+            {Array.from({ length: totalPages }).map((_, index) => {
+              const pageNumber = index + 1
+              const isActive = currentPage === pageNumber
+
+              return (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  onClick={() => handlePageChange(pageNumber)}
+                  className={`size-9 rounded-lg text-xs font-semibold transition ${
+                    isActive
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {pageNumber}
+                </button>
+              )
+            })}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Trang sau"
+              title="Trang sau"
+            >
+              <ChevronRightIcon className="size-4" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )
