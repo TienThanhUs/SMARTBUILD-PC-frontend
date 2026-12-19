@@ -6,13 +6,17 @@ import { AuthLayout } from './layouts/AuthLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { MainLayout } from './layouts/MainLayout'
 import { StatusPage } from './pages/StatusPage'
+import { AddressBookPage } from './pages/account/AddressBookPage'
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProfilePage } from './pages/auth/ProfilePage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { AiBuilderPage } from './pages/shop/AiBuilderPage'
+import { CartPage } from './pages/shop/CartPage'
+import { CheckoutPage } from './pages/shop/CheckoutPage'
 import { HomePage } from './pages/shop/HomePage'
+import { OrderDetailPage } from './pages/shop/OrderDetailPage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
 
@@ -62,28 +66,18 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/cart',
-            element: todo('Giỏ hàng', [
-              'GET /cart',
-              'PUT /cart/items/{cartItemId}',
-              'DELETE /cart/items/{cartItemId}',
-              'POST /cart/coupon',
-              'DELETE /cart/coupon',
-            ]),
+            element: <CartPage />,
           },
-          { path: '/checkout', element: todo('Thanh toán', ['GET /addresses', 'POST /orders/checkout']) },
+          { path: '/checkout', element: <CheckoutPage /> },
           { path: '/checkout/result', element: todo('Kết quả thanh toán', ['POST /payments']) },
           { path: '/orders', element: todo('Đơn hàng của tôi', ['GET /orders/my']) },
           {
             path: '/orders/:id',
-            element: todo('Chi tiết đơn hàng', [
-              'GET /orders/{id}',
-              'PATCH /orders/{id}/cancel',
-              'POST /products/{id}/reviews',
-            ]),
+            element: <OrderDetailPage />,
           },
           {
             path: '/account/addresses',
-            element: todo('Sổ địa chỉ', ['GET /addresses', 'POST /addresses', 'PUT /addresses/{id}', 'DELETE /addresses/{id}']),
+            element: <AddressBookPage />,
           },
         ],
       },

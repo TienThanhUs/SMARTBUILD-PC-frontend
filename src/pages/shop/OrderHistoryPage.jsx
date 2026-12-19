@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { orderApi } from '../../api/order'
+import { orderApi } from '../../api/orders'
 import { formatCurrencyVND } from '../../utils/format'
 
 const STATUSES = [

@@ -29,6 +29,12 @@ export function RegisterPage() {
     setError('')
 
     // Client-side validations
+    const cleanName = form.fullName.trim().replace(/\s+/g, ' ')
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setError('Họ và tên cần từ 2 đến 100 ký tự.')
+      return
+    }
+
     const cleanPhone = form.phone.trim().replace(/\s+/g, '')
     if (!VN_PHONE_REGEX.test(cleanPhone)) {
       setError('Số điện thoại không đúng định dạng Việt Nam (10 chữ số, ví dụ 0912345678).')
@@ -37,6 +43,12 @@ export function RegisterPage() {
 
     if (form.password.length < 8) {
       setError('Mật khẩu cần ít nhất 8 ký tự.')
+      return
+    }
+
+    // BCrypt chỉ dùng 72 byte đầu nên backend chặn mật khẩu dài hơn 72 byte UTF-8.
+    if (new TextEncoder().encode(form.password).length > 72) {
+      setError('Mật khẩu tối đa 72 byte (khoảng 72 ký tự không dấu).')
       return
     }
 
@@ -51,6 +63,7 @@ export function RegisterPage() {
       const { confirmPassword: _discard, ...backendPayload } = form
       await authApi.register({
         ...backendPayload,
+        fullName: cleanName,
         phone: cleanPhone,
       })
       navigate('/login', { replace: true })
@@ -81,6 +94,8 @@ export function RegisterPage() {
           type="text"
           autoComplete="name"
           required
+          minLength={2}
+          maxLength={100}
           placeholder="Nguyễn Văn A"
           className="input"
           value={form.fullName}
