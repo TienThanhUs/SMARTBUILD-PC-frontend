@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { orderApi } from '../../api/order'
+import { orderApi } from '../../api/orders'
 import { formatCurrencyVND } from '../../utils/format'
 
 const STEPS = [

@@ -8,3 +8,12 @@ export function formatCurrencyVND(amount) {
     maximumFractionDigits: 0,
   }).format(amount)
 }
+
+export function describeCoupon(coupon) {
+  if (!coupon?.discountType) return ''
+  if (coupon.discountType === 'PERCENTAGE') {
+    const cap = coupon.maxDiscount ? `, tối đa ${formatCurrencyVND(coupon.maxDiscount)}` : ''
+    return `Giảm ${coupon.discountValue}%${cap}`
+  }
+  return `Giảm ${formatCurrencyVND(coupon.discountValue)}`
+}
