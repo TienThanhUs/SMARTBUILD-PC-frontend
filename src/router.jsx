@@ -21,6 +21,7 @@ import { PaymentResultPage } from './pages/shop/PaymentResultPage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
 import { StaffOrderDetailPage } from './pages/staff/StaffOrderDetailPage'
+import { InventoryPage } from './pages/staff/InventoryPage'
 import { StaffOrdersPage } from './pages/staff/StaffOrdersPage'
 
 // Routes follow the "URL liên quan" column of SmartBuildPC_API_List.
@@ -97,10 +98,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/staff/orders', element: <StaffOrdersPage /> },
           { path: '/staff/orders/:id', element: <StaffOrderDetailPage /> },
-          {
-            path: '/staff/inventory',
-            element: todo('Tồn kho', ['GET /staff/inventory', 'POST /staff/inventory/{productId}/adjust']),
-          },
+          { path: '/staff/inventory', element: <InventoryPage /> },
 
           {
             element: <RequireAuth roles={[ADMIN]} />,
