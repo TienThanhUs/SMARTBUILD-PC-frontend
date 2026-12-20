@@ -21,7 +21,11 @@ export async function resolvePaymentUrl(order, requestPayment) {
   const direct = pickPaymentUrl(order)
   if (direct) return direct
 
-  const payment = await requestPayment(order?.orderId ?? order?.id)
+  const orderId = order?.orderId ?? order?.id
+  if (orderId === undefined || orderId === null || orderId === '') {
+    throw new Error('Không xác định được đơn hàng để thanh toán.')
+  }
+  const payment = await requestPayment(orderId)
   const url = pickPaymentUrl(payment)
   if (!url) throw new Error('Không lấy được liên kết thanh toán VNPay.')
   return url

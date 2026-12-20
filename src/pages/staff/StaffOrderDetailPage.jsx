@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { staffApi } from '../../api/staff'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -45,6 +45,7 @@ export function StaffOrderDetailPage() {
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const savingRef = useRef(false)
 
   const loadKey = `${id}#${reloadTick}`
   const loading = state.id !== loadKey
@@ -65,7 +66,9 @@ export function StaffOrderDetailPage() {
   const next = nextStatus(status)
 
   const handleAdvance = async () => {
-    if (!order || !next) return
+    // Chặn bấm xác nhận hai lần trước khi nút kịp khóa.
+    if (!order || !next || savingRef.current) return
+    savingRef.current = true
     setSaving(true)
     setActionError('')
     setNotice('')
@@ -76,6 +79,7 @@ export function StaffOrderDetailPage() {
       // Đơn có thể vừa bị khách hủy hoặc đã được người khác xử lý.
       setActionError(err.message || 'Không cập nhật được trạng thái.')
     } finally {
+      savingRef.current = false
       setSaving(false)
       setConfirming(false)
       // Luôn tải lại để thấy trạng thái thật trên server.

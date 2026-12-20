@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { paymentApi } from '../../api/payments'
+import { paymentApi, recallVnpayOrder, rememberVnpayOrder } from '../../api/payments'
 import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { AlertCircleIcon, CheckIcon } from '../../components/Icons'
 import { useCart } from '../../context/CartContext'
@@ -14,8 +14,13 @@ export function PaymentResultPage() {
   const { refreshCart } = useCart()
   const local = useMemo(() => readVnpayReturn(new URLSearchParams(location.search)), [location.search])
 
-  // null: đang hỏi backend; { success, orderId, confirmed }
+  // null: đang hỏi backend; { outcome, orderId, error? }
   const [result, setResult] = useState(null)
+
+  // Giỏ đã được backend xóa khi tạo đơn: tải lại để biểu tượng giỏ đúng.
+  useEffect(() => {
+    refreshCart().catch(() => {})
+  }, [refreshCart])
 
   useEffect(() => {
     if (local.status === 'none') return
@@ -24,16 +29,18 @@ export function PaymentResultPage() {
       .verifyVnpayReturn(location.search.replace(/^\?/, ''))
       .then((verified) => {
         if (!active) return
-        setResult({ outcome: decidePaymentOutcome(local.status, verified), orderId: verified?.orderId ?? null })
+        setResult({
+          outcome: decidePaymentOutcome(local.status, verified),
+          orderId: verified?.orderId ?? recallVnpayOrder(),
+        })
       })
       .catch(() => {
-        if (active) setResult({ outcome: 'failed', orderId: null, error: true })
+        if (active) setResult({ outcome: 'failed', orderId: recallVnpayOrder(), error: true })
       })
-    refreshCart().catch(() => {})
     return () => {
       active = false
     }
-  }, [local.status, location.search, refreshCart])
+  }, [local.status, location.search])
 
   if (local.status === 'none') {
     return (
@@ -161,6 +168,7 @@ export function RetryPaymentButton({ orderId, className = 'btn-primary flex-1' }
     setError('')
     try {
       const url = await resolvePaymentUrl({ orderId }, paymentApi.createVnpay)
+      rememberVnpayOrder(orderId)
       window.location.assign(url)
     } catch (err) {
       setError(err.message || 'Không mở được cổng thanh toán VNPay.')

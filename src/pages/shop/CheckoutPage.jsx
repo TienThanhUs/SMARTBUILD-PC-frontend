@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { addressApi, formatAddress } from '../../api/addresses'
 import { orderApi } from '../../api/orders'
-import { paymentApi } from '../../api/payments'
+import { paymentApi, rememberVnpayOrder } from '../../api/payments'
 import { AddressForm } from '../../components/AddressForm'
 import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { FormError } from '../../components/FormError'
@@ -155,6 +155,7 @@ export function CheckoutPage() {
     if (paymentMethod === 'VNPAY') {
       try {
         const url = await resolvePaymentUrl(result, paymentApi.createVnpay)
+        rememberVnpayOrder(orderId)
         // Giữ nút khóa cho tới khi trình duyệt rời trang.
         window.location.assign(url)
       } catch (err) {

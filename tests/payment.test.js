@@ -69,3 +69,15 @@ test('decidePaymentOutcome: unverified 00 is pending, never success', async () =
   assert.equal(decidePaymentOutcome('success', { success: false }), 'failed')
   assert.equal(decidePaymentOutcome('failed', { success: true }), 'success')
 })
+
+test('resolvePaymentUrl rejects without calling requestPayment when order has no id', async () => {
+  let called = false
+  await assert.rejects(
+    resolvePaymentUrl({ status: 'CHO_XAC_NHAN' }, async () => {
+      called = true
+      return {}
+    }),
+    { message: 'Không xác định được đơn hàng để thanh toán.' },
+  )
+  assert.equal(called, false)
+})
