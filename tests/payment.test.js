@@ -61,3 +61,11 @@ test('readVnpayReturn', () => {
     'success',
   )
 })
+
+test('decidePaymentOutcome: unverified 00 is pending, never success', async () => {
+  const { decidePaymentOutcome } = await import('../src/utils/payment.js')
+  assert.equal(decidePaymentOutcome('success', null), 'pending')
+  assert.equal(decidePaymentOutcome('failed', null), 'failed')
+  assert.equal(decidePaymentOutcome('success', { success: false }), 'failed')
+  assert.equal(decidePaymentOutcome('failed', { success: true }), 'success')
+})

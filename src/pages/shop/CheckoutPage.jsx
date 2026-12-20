@@ -9,6 +9,7 @@ import { FormError } from '../../components/FormError'
 import { CheckIcon, ChevronLeftIcon } from '../../components/Icons'
 import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
 import { OrderSummary } from '../../components/OrderSummary'
+import { RetryPaymentButton } from './PaymentResultPage'
 import { useCart } from '../../context/CartContext'
 import { formatCurrencyVND } from '../../utils/format'
 import { resolvePaymentUrl } from '../../utils/payment'
@@ -162,7 +163,7 @@ export function CheckoutPage() {
         setPlacing(false)
         setUnpaidOrder({ id: orderId, code: orderCode })
         showSubmitError(err.message || 'Không mở được cổng thanh toán VNPay.')
-        refreshCart()
+        refreshCart().catch(() => {})
       }
       return
     }
@@ -365,6 +366,7 @@ export function CheckoutPage() {
                 </Link>
               </p>
             )}
+            {unpaidOrder?.id && <RetryPaymentButton orderId={unpaidOrder.id} className="btn-primary w-full" />}
           </div>
 
           <button

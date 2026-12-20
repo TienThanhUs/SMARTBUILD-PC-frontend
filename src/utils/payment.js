@@ -42,3 +42,10 @@ export function readVnpayReturn(searchParams) {
 
   return { status, code, txnRef, amount }
 }
+
+// Kết quả hiển thị: chỉ báo thành công khi backend đã xác nhận. Query VNPay
+// báo 00 mà backend chưa xác nhận được thì là 'pending' (Đang xác nhận).
+export function decidePaymentOutcome(localStatus, verified) {
+  if (verified) return verified.success ? 'success' : 'failed'
+  return localStatus === 'success' ? 'pending' : 'failed'
+}

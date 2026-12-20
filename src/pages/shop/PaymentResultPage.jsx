@@ -5,7 +5,7 @@ import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { AlertCircleIcon, CheckIcon } from '../../components/Icons'
 import { useCart } from '../../context/CartContext'
 import { formatCurrencyVND } from '../../utils/format'
-import { readVnpayReturn } from '../../utils/payment'
+import { decidePaymentOutcome, readVnpayReturn, resolvePaymentUrl } from '../../utils/payment'
 
 // VNPay chuyển người dùng về đây kèm query vnp_*. Kết quả trong query chưa được
 // kiểm tra chữ ký nên chỉ dùng tạm khi backend chưa xác nhận được.
@@ -24,16 +24,12 @@ export function PaymentResultPage() {
       .verifyVnpayReturn(location.search.replace(/^\?/, ''))
       .then((verified) => {
         if (!active) return
-        setResult(
-          verified
-            ? { success: verified.success, orderId: verified.orderId, confirmed: true }
-            : { success: local.status === 'success', orderId: null, confirmed: false },
-        )
+        setResult({ outcome: decidePaymentOutcome(local.status, verified), orderId: verified?.orderId ?? null })
       })
       .catch(() => {
-        if (active) setResult({ success: false, orderId: null, confirmed: true, error: true })
+        if (active) setResult({ outcome: 'failed', orderId: null, error: true })
       })
-    refreshCart()
+    refreshCart().catch(() => {})
     return () => {
       active = false
     }
@@ -69,6 +65,7 @@ export function PaymentResultPage() {
   }
 
   const orderLink = result.orderId ? `/orders/${result.orderId}` : '/orders'
+  const retry = result.orderId ? <RetryPaymentButton orderId={result.orderId} /> : null
   const details = (
     <dl className="w-full space-y-2 rounded-xl bg-surface-muted p-4 text-sm">
       {local.txnRef && (
@@ -90,13 +87,33 @@ export function PaymentResultPage() {
     </dl>
   )
 
-  if (result.success) {
+  if (result.outcome === 'pending') {
+    return (
+      <ResultCard
+        tone="pending"
+        title="Đang xác nhận thanh toán"
+        text="VNPay đã báo giao dịch, hệ thống đang chờ xác nhận. Trạng thái thanh toán sẽ được cập nhật trong đơn hàng của bạn."
+        details={details}
+        actions={
+          <>
+            <Link to={orderLink} className="btn-primary flex-1">
+              Xem đơn hàng
+            </Link>
+            <Link to="/products" className="btn-secondary flex-1">
+              Tiếp tục mua sắm
+            </Link>
+          </>
+        }
+      />
+    )
+  }
+
+  if (result.outcome === 'success') {
     return (
       <ResultCard
         tone="success"
         title="Thanh toán thành công!"
         text="Cảm ơn bạn đã mua sắm tại SmartBuild PC. Đơn hàng đang chờ xác nhận."
-        note={result.confirmed ? '' : 'Đang chờ hệ thống xác nhận thanh toán. Trạng thái sẽ được cập nhật trong đơn hàng.'}
         details={details}
         actions={
           <>
@@ -124,11 +141,9 @@ export function PaymentResultPage() {
       details={details}
       actions={
         <>
-          <Link to={orderLink} className="btn-primary flex-1">
+          {retry}
+          <Link to={orderLink} className={retry ? 'btn-secondary flex-1' : 'btn-primary flex-1'}>
             Xem đơn hàng
-          </Link>
-          <Link to="/cart" className="btn-secondary flex-1">
-            Về giỏ hàng
           </Link>
         </>
       }
@@ -136,8 +151,35 @@ export function PaymentResultPage() {
   )
 }
 
-function ResultCard({ tone, title, text, note, details, actions }) {
+// Thanh toán lại cho đơn VNPay chưa trả tiền: xin link mới rồi chuyển sang VNPay.
+export function RetryPaymentButton({ orderId, className = 'btn-primary flex-1' }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const handleClick = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const url = await resolvePaymentUrl({ orderId }, paymentApi.createVnpay)
+      window.location.assign(url)
+    } catch (err) {
+      setError(err.message || 'Không mở được cổng thanh toán VNPay.')
+      setBusy(false)
+    }
+  }
+  return (
+    <span className="flex flex-1 flex-col gap-1">
+      <button type="button" className={className} disabled={busy} onClick={handleClick}>
+        {busy ? 'Đang chuyển tới VNPay...' : 'Thử lại thanh toán'}
+      </button>
+      {error && <span role="alert" className="text-xs text-error-text">{error}</span>}
+    </span>
+  )
+}
+
+function ResultCard({ tone, title, text, details, actions }) {
   const success = tone === 'success'
+  const pending = tone === 'pending'
   return (
     <div className="space-y-6">
       <CheckoutSteps current={3} />
@@ -146,7 +188,9 @@ function ResultCard({ tone, title, text, note, details, actions }) {
           className={`grid size-16 place-items-center rounded-full ring-8 ${
             success
               ? 'bg-success-bg text-success-text ring-success-bg/50'
-              : 'bg-error-bg text-error-text ring-error-bg/50'
+              : pending
+                ? 'bg-amber-50 text-amber-700 ring-amber-50/50'
+                : 'bg-error-bg text-error-text ring-error-bg/50'
           }`}
         >
           {success ? <CheckIcon className="size-8" /> : <AlertCircleIcon className="size-8" />}
@@ -154,11 +198,6 @@ function ResultCard({ tone, title, text, note, details, actions }) {
         <div>
           <h1 className="text-2xl font-bold">{title}</h1>
           <p className="mt-2 text-sm text-text-muted">{text}</p>
-          {note && (
-            <p className="mt-2 text-xs text-text-muted" role="status">
-              {note}
-            </p>
-          )}
         </div>
         {details}
         <div className="flex w-full flex-col gap-3 sm:flex-row">{actions}</div>
