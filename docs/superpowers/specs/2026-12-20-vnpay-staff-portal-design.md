@@ -31,10 +31,9 @@ Trang kết quả: đọc query `vnp_ResponseCode`, `vnp_TxnRef`, `vnp_Amount`. 
 
 **Quản lý đơn (`GET /staff/orders`):** bảng mã đơn, khách, ngày, tổng, phương thức thanh toán, trạng thái; lọc trạng thái (tab), tìm theo mã, phân trang (`page`, `size`, `status`, `keyword`). Mobile: dạng thẻ.
 
-**Chi tiết đơn (`GET /staff/orders/{id}`, `PATCH /staff/orders/{id}/status { status, note? }`):** sản phẩm, địa chỉ snapshot, thanh toán, tiến trình. Chỉ hiện bước kế tiếp hợp lệ:
-PENDING→CONFIRMED, CONFIRMED→PROCESSING, PROCESSING→SHIPPING, SHIPPING→DELIVERED; hủy được khi PENDING/CONFIRMED/PROCESSING. Hủy / chuyển trạng thái qua `ConfirmDialog` có sẵn.
+**Chi tiết đơn (`GET /staff/orders/{id}`, `PATCH /staff/orders/{id}/status { status, note? }`):** sản phẩm, địa chỉ snapshot, thanh toán, tiến trình. Theo sheet API #37: Chờ xác nhận → Đang lắp ráp → Đã giao, không nhảy bước, không quay lui; **staff không hủy đơn** (chỉ khách hủy khi Chờ xác nhận). Chỉ hiện nút sang bước kế tiếp, xác nhận qua `ConfirmDialog`. FE đọc được cả mã tiếng Việt (`CHO_XAC_NHAN`, `DANG_LAP_RAP`, `DA_GIAO`, `DA_HUY`) lẫn tiếng Anh.
 
-**Tồn kho (`GET /staff/inventory`, `POST /staff/inventory/{productId}/adjust { quantity, reason }`):** bảng sản phẩm, danh mục, tồn; huy hiệu "Sắp hết" (≤5) / "Hết hàng" (0); lọc danh mục, tìm tên, chỉ hàng sắp hết; nút "Điều chỉnh" mở dialog nhập số ± và lý do bắt buộc, không cho tồn âm.
+**Tồn kho (`GET /staff/inventory`, `POST /staff/inventory/{productId}/adjust { change, reason }`):** bảng sản phẩm, danh mục, tồn; huy hiệu "Sắp hết" (≤5) / "Hết hàng" (0); lọc danh mục, tìm tên, chỉ hàng sắp hết; nút "Điều chỉnh" mở dialog nhập số ± và lý do bắt buộc, không cho tồn âm.
 
 **Dùng chung:** tách nhãn/bước trạng thái đơn thành `src/utils/orderStatus.js`, `OrderDetailPage` phía khách dùng lại.
 
@@ -46,4 +45,5 @@ Bố cục chi tiết, tên component, cách chuẩn hóa response (theo pattern
 
 - VNPay theo kiểu (a) hay (b); tên field `paymentUrl`; endpoint xác minh return.
 - Danh sách trạng thái đơn và chuyển trạng thái nào hợp lệ; staff hủy đơn đã thanh toán VNPay thì hoàn tiền thế nào.
-- Body của `adjust`: số chênh lệch (±) hay số tồn mới.
+- Mã trạng thái tiếng Việt chính xác cho "Đang lắp ráp" và "Đã giao" (sheet mới ghi `CHO_XAC_NHAN`, `DA_HUY`).
+- Trang chi tiết đơn của khách (phần của Long) đang hiện 5 bước, lệch với sheet 3 bước.
