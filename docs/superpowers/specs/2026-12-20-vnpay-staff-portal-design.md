@@ -35,7 +35,7 @@ Trang kết quả: đọc query `vnp_ResponseCode`, `vnp_TxnRef`, `vnp_Amount`. 
 
 **Tồn kho (`GET /staff/inventory`, `POST /staff/inventory/{productId}/adjust { change, reason }`):** bảng sản phẩm, danh mục, tồn; huy hiệu "Sắp hết" (≤5) / "Hết hàng" (0); lọc danh mục, tìm tên, chỉ hàng sắp hết; nút "Điều chỉnh" mở dialog nhập số ± và lý do bắt buộc, không cho tồn âm.
 
-**Dùng chung:** tách nhãn/bước trạng thái đơn thành `src/utils/orderStatus.js`, `OrderDetailPage` phía khách dùng lại.
+**Dùng chung:** nhãn/bước trạng thái đơn ở `src/utils/orderStatus.js`. `OrderDetailPage` phía khách (phần của Long) chưa đổi sang 3 bước.
 
 ## Để người làm tự quyết
 
