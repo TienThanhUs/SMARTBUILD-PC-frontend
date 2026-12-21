@@ -126,7 +126,7 @@ export function ProductsPage() {
     }
 
     if (selectedCategory !== 'ALL') {
-      params.categoryCode = selectedCategory
+      params.category = selectedCategory
     }
 
     if (debouncedQuery.trim()) {
