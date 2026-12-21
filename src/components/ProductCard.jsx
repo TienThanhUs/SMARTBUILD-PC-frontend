@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AlertCircleIcon, CheckIcon, ShoppingCartIcon } from './Icons'
+import { useCart } from '../context/CartContext'
 import { formatCurrencyVND } from '../utils/format'
 
 function getSpecsSummary(specs) {
@@ -56,7 +58,53 @@ export function ProductCard({ product }) {
     image_url ||
     'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
   const displaySpecs = getSpecsSummary(specs)
-  const inStock = status !== 'OUT_OF_STOCK' && (stockQuantity === undefined || stockQuantity > 0)
+  const inStock =
+    status !== 'OUT_OF_STOCK' &&
+    status !== 'DISCONTINUED' &&
+    (stockQuantity === undefined || Number(stockQuantity) > 0)
+
+  const { addToCart } = useCart()
+  const [cartState, setCartState] = useState('idle') // 'idle' | 'adding' | 'added' | 'error'
+  const [cartError, setCartError] = useState('')
+  const [needsLogin, setNeedsLogin] = useState(false)
+  const resetTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
+    }
+  }, [])
+
+  const handleAddToCart = async (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!inStock || cartState === 'adding') return
+
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current)
+      resetTimerRef.current = null
+    }
+
+    setCartState('adding')
+    setCartError('')
+    setNeedsLogin(false)
+
+    try {
+      await addToCart(product)
+      setCartState('added')
+      resetTimerRef.current = setTimeout(() => {
+        setCartState('idle')
+      }, 2000)
+    } catch (err) {
+      setCartState('error')
+      setNeedsLogin(err?.status === 401)
+      setCartError(
+        err?.data?.message ??
+          err?.message ??
+          'Không thể thêm sản phẩm vào giỏ hàng.',
+      )
+    }
+  }
 
   return (
     <article className="card group flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md">
@@ -102,7 +150,7 @@ export function ProductCard({ product }) {
           )}
         </div>
 
-        {/* Nhóm 2 (đáy card): Giá + Tồn kho + Nút Sắp có (disabled, trung tính) */}
+        {/* Nhóm 2 (đáy card): Giá + Tồn kho + Nút Thêm vào giỏ */}
         <div className="mt-auto space-y-3 border-t border-border pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-base font-bold tabular-nums text-ink sm:text-lg">
@@ -123,14 +171,48 @@ export function ProductCard({ product }) {
 
           <button
             type="button"
-            disabled
-            aria-label={`Thêm ${name} vào giỏ (Sắp có)`}
-            title="Chức năng giỏ hàng sắp ra mắt"
-            className="btn-coming-soon w-full"
+            disabled={!inStock || cartState === 'adding'}
+            onClick={handleAddToCart}
+            aria-label={
+              inStock
+                ? `Thêm ${name} vào giỏ`
+                : `${name} đã hết hàng`
+            }
+            className={
+              !inStock
+                ? 'btn-coming-soon w-full'
+                : cartState === 'added'
+                  ? 'btn-secondary w-full border-success-border bg-success-bg text-success-text hover:bg-success-bg'
+                  : 'btn-primary w-full'
+            }
           >
-            <ShoppingCartIcon className="size-4" />
-            <span>Sắp có</span>
+            {!inStock ? (
+              <span>Hết hàng</span>
+            ) : cartState === 'adding' ? (
+              <span>Đang thêm...</span>
+            ) : cartState === 'added' ? (
+              <>
+                <CheckIcon className="size-4" />
+                <span>Đã thêm vào giỏ</span>
+              </>
+            ) : (
+              <>
+                <ShoppingCartIcon className="size-4" />
+                <span>Thêm vào giỏ</span>
+              </>
+            )}
           </button>
+
+          {cartState === 'error' && cartError && (
+            <p role="alert" className="text-xs font-medium text-error-text">
+              {cartError}{' '}
+              {needsLogin && (
+                <Link to="/login" className="underline hover:text-ink">
+                  Đăng nhập
+                </Link>
+              )}
+            </p>
+          )}
         </div>
       </div>
     </article>
