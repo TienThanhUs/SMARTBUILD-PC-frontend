@@ -17,6 +17,7 @@ import { CartPage } from './pages/shop/CartPage'
 import { CheckoutPage } from './pages/shop/CheckoutPage'
 import { HomePage } from './pages/shop/HomePage'
 import { OrderDetailPage } from './pages/shop/OrderDetailPage'
+import { OrderHistoryPage } from './pages/shop/OrderHistoryPage'
 import { PaymentResultPage } from './pages/shop/PaymentResultPage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
@@ -77,7 +78,7 @@ export const router = createBrowserRouter([
             element: <CartPage />,
           },
           { path: '/checkout', element: <CheckoutPage /> },
-          { path: '/orders', element: todo('Đơn hàng của tôi', ['GET /orders/my']) },
+          { path: '/orders', element: <OrderHistoryPage /> },
           {
             path: '/orders/:id',
             element: <OrderDetailPage />,
