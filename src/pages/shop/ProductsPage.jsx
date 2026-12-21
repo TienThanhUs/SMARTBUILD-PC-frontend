@@ -469,14 +469,15 @@ export function ProductsPage() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Tìm theo tên linh kiện, chipset (RTX 4060, i5-13400F...), socket..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-12 text-sm shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
 
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                aria-label="Xóa tìm kiếm"
                 title="Xóa tìm kiếm"
               >
                 <XIcon className="size-4" />
@@ -496,7 +497,7 @@ export function ProductsPage() {
               id="sortSelect"
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-xs outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 cursor-pointer"
+              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-xs outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 cursor-pointer"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -517,7 +518,7 @@ export function ProductsPage() {
                 key={category.key}
                 type="button"
                 onClick={() => handleSelectCategory(category.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-brand-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 ring-1 ring-slate-200/80 hover:bg-slate-50 hover:text-ink'
@@ -553,7 +554,7 @@ export function ProductsPage() {
             updateFilterParam('minPrice', val)
           }}
           placeholder="Giá từ"
-          className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          className="min-h-11 w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
         />
 
         <input
@@ -568,7 +569,7 @@ export function ProductsPage() {
             updateFilterParam('maxPrice', val)
           }}
           placeholder="Giá đến"
-          className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          className="min-h-11 w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
         />
 
         {allowedSpecFilters.map((specKey) => {
@@ -584,7 +585,7 @@ export function ProductsPage() {
                 setCurrentPage(1)
                 updateFilterParam(specKey, val)
               }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-ink"
+              className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-ink"
             >
               <option value="">{config.label}: Tất cả</option>
               {config.options.map((opt) => (
@@ -604,13 +605,13 @@ export function ProductsPage() {
             setCurrentPage(1)
           }}
           placeholder="Màu sắc"
-          className="w-36 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          className="min-h-11 w-36 rounded-lg border border-slate-200 px-3 py-2 text-sm"
         />
 
         <button
           type="button"
           onClick={handleClearFilters}
-          className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          className="min-h-11 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium"
         >
           Xóa bộ lọc
         </button>

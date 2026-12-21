@@ -63,7 +63,7 @@ function CartRow({ item, onQty, onRemove }) {
               aria-label="Giảm số lượng"
               disabled={item.quantity <= 1}
               onClick={() => onQty(item, item.quantity - 1)}
-              className="grid size-10 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
+              className="grid size-11 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
             >
               −
             </button>
@@ -75,7 +75,7 @@ function CartRow({ item, onQty, onRemove }) {
               aria-label="Tăng số lượng"
               disabled={maxQty !== undefined && item.quantity >= maxQty}
               onClick={() => onQty(item, item.quantity + 1)}
-              className="grid size-10 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
+              className="grid size-11 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
             >
               +
             </button>
@@ -217,7 +217,7 @@ export function CartPage() {
                   aria-label="Gỡ mã giảm giá"
                   disabled={couponBusy}
                   onClick={handleRemoveCoupon}
-                  className="grid size-8 place-items-center rounded-lg text-success-text hover:bg-white disabled:opacity-50"
+                  className="grid size-11 place-items-center rounded-xl text-success-text hover:bg-surface disabled:opacity-50"
                 >
                   <XIcon />
                 </button>
