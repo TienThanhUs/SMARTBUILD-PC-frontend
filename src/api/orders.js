@@ -1,6 +1,7 @@
 
 import { apiClient } from './client'
 import { unwrapPage } from '../types/store'
+import { vnpayReturnUrl } from './payments'
 
 export const orderApi = {
   async getMyOrders(params = {}) {
@@ -13,10 +14,13 @@ export const orderApi = {
     return response.data?.data ?? response.data
   },
 
-  // Đặt hàng COD theo kế hoạch backend: POST /orders. Backend kiểm tra lại coupon,
+  // Đặt hàng theo kế hoạch backend: POST /orders. Backend kiểm tra lại coupon,
   // chụp shipping_address_snapshot, trừ tồn kho và xóa giỏ trong cùng transaction.
+  // paymentMethod 'COD' | 'VNPAY'. Với VNPAY gửi kèm returnUrl; response có thể
+  // có sẵn paymentUrl (sheet API #24), không có thì gọi paymentApi.createVnpay.
   async checkout({ addressId, paymentMethod = 'COD', couponCode, note }) {
     const body = { addressId, paymentMethod }
+    if (paymentMethod === 'VNPAY') body.returnUrl = vnpayReturnUrl()
     if (couponCode) body.couponCode = couponCode
     if (note?.trim()) body.note = note.trim()
     const response = await apiClient.post('/orders', body)

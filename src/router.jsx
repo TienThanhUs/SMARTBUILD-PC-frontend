@@ -15,11 +15,14 @@ import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { AiBuilderPage } from './pages/shop/AiBuilderPage'
 import { CartPage } from './pages/shop/CartPage'
 import { CheckoutPage } from './pages/shop/CheckoutPage'
-import { CheckoutResultPage } from './pages/shop/CheckoutResultPage'
 import { HomePage } from './pages/shop/HomePage'
 import { OrderDetailPage } from './pages/shop/OrderDetailPage'
+import { PaymentResultPage } from './pages/shop/PaymentResultPage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
+import { StaffOrderDetailPage } from './pages/staff/StaffOrderDetailPage'
+import { InventoryPage } from './pages/staff/InventoryPage'
+import { StaffOrdersPage } from './pages/staff/StaffOrdersPage'
 
 // Routes follow the "URL liên quan" column of SmartBuildPC_API_List.
 // Swap each `todo(...)` for the real page component as it gets built.
@@ -52,7 +55,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '/checkout/result',
-        element: <CheckoutResultPage />,
+        element: <PaymentResultPage />,
       },
       { path: '/combos', element: todo('Combo PC', ['GET /combos', 'POST /cart/items']) },
       { path: '/combos/:id', element: todo('Chi tiết combo', ['GET /combos/{id}']) },
@@ -96,15 +99,9 @@ export const router = createBrowserRouter([
       {
         element: <DashboardLayout />,
         children: [
-          { path: '/staff/orders', element: todo('Quản lý đơn hàng', ['GET /staff/orders']) },
-          {
-            path: '/staff/orders/:id',
-            element: todo('Chi tiết đơn hàng', ['GET /staff/orders/{id}', 'PATCH /staff/orders/{id}/status']),
-          },
-          {
-            path: '/staff/inventory',
-            element: todo('Tồn kho', ['GET /staff/inventory', 'POST /staff/inventory/{productId}/adjust']),
-          },
+          { path: '/staff/orders', element: <StaffOrdersPage /> },
+          { path: '/staff/orders/:id', element: <StaffOrderDetailPage /> },
+          { path: '/staff/inventory', element: <InventoryPage /> },
 
           {
             element: <RequireAuth roles={[ADMIN]} />,

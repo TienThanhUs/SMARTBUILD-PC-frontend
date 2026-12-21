@@ -2,14 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { addressApi, formatAddress } from '../../api/addresses'
 import { orderApi } from '../../api/orders'
+import { paymentApi, rememberVnpayOrder } from '../../api/payments'
 import { AddressForm } from '../../components/AddressForm'
 import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { FormError } from '../../components/FormError'
 import { CheckIcon, ChevronLeftIcon } from '../../components/Icons'
 import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
 import { OrderSummary } from '../../components/OrderSummary'
+import { RetryPaymentButton } from './PaymentResultPage'
 import { useCart } from '../../context/CartContext'
 import { formatCurrencyVND } from '../../utils/format'
+import { resolvePaymentUrl } from '../../utils/payment'
+
+const PAYMENT_OPTIONS = [
+  { value: 'COD', title: 'Thanh toán khi nhận hàng (COD)', text: 'Trả tiền mặt cho nhân viên giao hàng.' },
+  { value: 'VNPAY', title: 'Thanh toán qua VNPay', text: 'Thẻ ATM, Visa/Master, QR qua cổng VNPay.' },
+]
 
 const REDIRECT_DELAY_MS = 2500
 
@@ -64,7 +72,7 @@ function OrderSuccess({ order, onView }) {
 
 export function CheckoutPage() {
   const navigate = useNavigate()
-  const { cart, ready: cartReady, couponNotice, clearCart } = useCart()
+  const { cart, ready: cartReady, couponNotice, clearCart, refreshCart } = useCart()
 
   const [addresses, setAddresses] = useState([])
   const [addressStatus, setAddressStatus] = useState('loading')
@@ -72,6 +80,10 @@ export function CheckoutPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [addingAddress, setAddingAddress] = useState(false)
   const [note, setNote] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('COD')
+  // Đơn VNPay đã tạo nhưng chưa mở được cổng thanh toán: { id, code }
+  const [unpaidOrder, setUnpaidOrder] = useState(null)
+  const placingRef = useRef(false)
   const [placing, setPlacing] = useState(false)
   const [placed, setPlaced] = useState(null) // { id, code, total } khi đặt hàng xong
   const [submitError, setSubmitError] = useState('')
@@ -104,33 +116,65 @@ export function CheckoutPage() {
     setAddingAddress(false)
   }
 
+  const showSubmitError = (message) => {
+    setSubmitError(message)
+    // Trên mobile khung tóm tắt nằm cuối trang: cuộn tới lỗi để người dùng thấy.
+    requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  }
+
   const handlePlaceOrder = async () => {
+    // Chặn bấm hai lần liên tiếp trước khi state `placing` kịp render.
+    if (placingRef.current) return
     if (!selectedId) {
       setSubmitError('Vui lòng chọn địa chỉ giao hàng.')
       return
     }
+    placingRef.current = true
     setPlacing(true)
     setSubmitError('')
+    setUnpaidOrder(null)
+
+    let result
     try {
-      const result = await orderApi.checkout({
+      result = await orderApi.checkout({
         addressId: selectedId,
-        paymentMethod: 'COD',
+        paymentMethod,
         couponCode: cart.coupon?.code,
         note,
       })
-      const orderId = result?.orderId ?? result?.id
-      setPlaced({
-        id: orderId,
-        code: result?.orderCode ?? result?.code ?? orderId,
-        total: Number(result?.total ?? result?.finalAmount ?? cart.total),
-      })
-      clearCart()
     } catch (err) {
-      setSubmitError(err.message || 'Không đặt được đơn hàng.')
+      placingRef.current = false
       setPlacing(false)
-      // Trên mobile khung tóm tắt nằm cuối trang: cuộn tới lỗi để người dùng thấy.
-      requestAnimationFrame(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      showSubmitError(err.message || 'Không đặt được đơn hàng.')
+      return
     }
+
+    const orderId = result?.orderId ?? result?.id
+    const orderCode = result?.orderCode ?? result?.code ?? orderId
+
+    if (paymentMethod === 'VNPAY') {
+      try {
+        const url = await resolvePaymentUrl(result, paymentApi.createVnpay)
+        rememberVnpayOrder(orderId)
+        // Giữ nút khóa cho tới khi trình duyệt rời trang.
+        window.location.assign(url)
+      } catch (err) {
+        // Đơn đã tạo (backend đã xóa giỏ) nhưng chưa mở được VNPay.
+        placingRef.current = false
+        setPlacing(false)
+        setUnpaidOrder({ id: orderId, code: orderCode })
+        showSubmitError(err.message || 'Không mở được cổng thanh toán VNPay.')
+        refreshCart().catch(() => {})
+      }
+      return
+    }
+
+    setPlaced({
+      id: orderId,
+      code: orderCode,
+      total: Number(result?.total ?? result?.finalAmount ?? cart.total),
+    })
+    clearCart()
   }
 
   const placedId = placed?.id
@@ -142,11 +186,20 @@ export function CheckoutPage() {
     return <OrderSuccess order={placed} onView={viewOrder} />
   }
 
-  if (!placed && cartReady && cart.items.length === 0) {
+  if (!placed && !unpaidOrder && cartReady && cart.items.length === 0) {
     return <Navigate to="/cart" replace />
   }
 
-  const canPlace = !placing && Boolean(selectedId) && addressStatus === 'success'
+  // Đơn VNPay đã tạo thì giỏ trống: không cho đặt lại từ trang này.
+  const canPlace = !placing && !unpaidOrder && Boolean(selectedId) && addressStatus === 'success'
+  const isVnpay = paymentMethod === 'VNPAY'
+  const placeLabel = placing
+    ? isVnpay
+      ? 'Đang chuyển tới VNPay...'
+      : 'Đang đặt hàng...'
+    : isVnpay
+      ? 'Thanh toán qua VNPay'
+      : 'Đặt hàng'
 
   return (
     <div className="space-y-6 pb-28 lg:pb-0">
@@ -243,13 +296,32 @@ export function CheckoutPage() {
 
           <section className="card p-5">
             <h2 className="font-bold">Phương thức thanh toán</h2>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-brand-600 bg-brand-50 p-4 text-sm">
-              <input type="radio" checked readOnly className="size-4 accent-brand-600" aria-label="Thanh toán khi nhận hàng" />
-              <div>
-                <p className="font-semibold text-ink">Thanh toán khi nhận hàng (COD)</p>
-                <p className="text-text-muted">Trả tiền mặt cho nhân viên giao hàng.</p>
-              </div>
-            </div>
+            <fieldset className="mt-3 space-y-3">
+              <legend className="sr-only">Chọn phương thức thanh toán</legend>
+              {PAYMENT_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm transition ${
+                    paymentMethod === option.value
+                      ? 'border-brand-600 bg-brand-50'
+                      : 'border-border hover:border-border-strong'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="payment-method"
+                    className="size-4 accent-brand-600"
+                    checked={paymentMethod === option.value}
+                    disabled={placing}
+                    onChange={() => setPaymentMethod(option.value)}
+                  />
+                  <span>
+                    <span className="block font-semibold text-ink">{option.title}</span>
+                    <span className="block text-text-muted">{option.text}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
 
             <label htmlFor="order-note" className="label mt-5">Ghi chú (không bắt buộc)</label>
             <textarea
@@ -282,8 +354,20 @@ export function CheckoutPage() {
 
           {couponNotice && <p role="status" className="text-sm text-text-muted">{couponNotice}</p>}
 
-          <div ref={errorRef}>
+          <div ref={errorRef} className="space-y-2">
             <FormError message={submitError} />
+            {unpaidOrder && (
+              <p className="text-sm text-text-secondary">
+                Đơn #{unpaidOrder.code} đã được tạo nhưng chưa mở được VNPay.{' '}
+                <Link
+                  to={unpaidOrder.id ? `/orders/${unpaidOrder.id}` : '/orders'}
+                  className="font-semibold text-brand-600 hover:underline"
+                >
+                  Xem đơn hàng
+                </Link>
+              </p>
+            )}
+            {unpaidOrder?.id && <RetryPaymentButton orderId={unpaidOrder.id} className="btn-primary w-full" />}
           </div>
 
           <button
@@ -292,7 +376,7 @@ export function CheckoutPage() {
             disabled={!canPlace}
             onClick={handlePlaceOrder}
           >
-            {placing ? 'Đang đặt hàng...' : 'Đặt hàng'}
+            {placeLabel}
           </button>
         </aside>
       </div>
@@ -300,7 +384,7 @@ export function CheckoutPage() {
       <MobileCheckoutBar
         total={cart.total}
         discount={cart.discountAmount}
-        actionLabel={placing ? 'Đang đặt...' : 'Đặt hàng'}
+        actionLabel={placeLabel}
         onAction={handlePlaceOrder}
         disabled={!canPlace}
       />

@@ -26,6 +26,7 @@ npm run dev            # http://localhost:5173
 | `npm run build` | Build production vào `dist/` |
 | `npm run preview` | Xem thử bản build |
 | `npm run lint` | Kiểm tra code |
+| `npm test` | Chạy unit test (`node --test`, file trong `tests/`) |
 
 ### Kết nối backend
 
@@ -56,6 +57,8 @@ src/
 
 ## Trạng thái các trang
 
-Đã làm: đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu, trang chủ.
+Đã làm: đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu, trang chủ, sản phẩm, AI Builder, giỏ hàng, sổ địa chỉ, thanh toán COD/VNPay (`/checkout`, `/checkout/result`), Staff Portal (`/staff/orders`, `/staff/orders/:id`, `/staff/inventory`).
+
+Thanh toán VNPay nhận cả hai kiểu backend: `POST /orders` trả sẵn `paymentUrl`, hoặc FE gọi thêm `POST /payments` để lấy link. Trạng thái đơn theo sheet API: Chờ xác nhận → Đang lắp ráp → Đã giao (FE đọc được cả mã tiếng Việt `CHO_XAC_NHAN`… lẫn tiếng Anh, xem `src/utils/orderStatus.js`).
 
 Các route còn lại đã có sẵn (theo cột *URL liên quan* của file API) nhưng đang hiển thị trang tạm, liệt kê API mà màn hình đó sẽ gọi. Khi làm màn hình mới, tạo component trong `src/pages/...` rồi thay `todo(...)` tương ứng trong `src/router.jsx`.
