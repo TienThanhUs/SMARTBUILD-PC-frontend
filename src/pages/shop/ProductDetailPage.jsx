@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { catalogApi } from '../../api/catalog'
 import { FormError } from '../../components/FormError'
+import { Breadcrumb } from '../../components/Breadcrumb'
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -216,8 +217,23 @@ export function ProductDetailPage() {
     Number.isFinite(stockQuantity) &&
     stockQuantity > 0
 
+  const breadcrumbItems = [
+    { label: 'Trang chủ', to: '/' },
+    { label: 'Linh kiện', to: '/products' },
+    ...(info?.categoryCode
+      ? [
+          {
+            label: info.categoryName || info.categoryCode,
+            to: `/products?category=${encodeURIComponent(info.categoryCode)}`,
+          },
+        ]
+      : []),
+    { label: info?.name || 'Chi tiết sản phẩm' },
+  ]
+
   return (
     <div className="space-y-10">
+      <Breadcrumb items={breadcrumbItems} />
       {toastMessage && (
         <div
           role="status"
@@ -357,13 +373,14 @@ export function ProductDetailPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Thông số kỹ thuật chi tiết của sản phẩm</caption>
               <tbody>
                 {specsEntries.map(([key, value]) => (
                   <tr
                     key={key}
                     className="border-b border-border last:border-b-0"
                   >
-                    <th className="w-2/5 py-3 pr-4 font-medium text-text-muted">
+                    <th scope="row" className="w-2/5 py-3 pr-4 font-medium text-text-muted">
                       {key}
                     </th>
 
@@ -414,7 +431,7 @@ export function ProductDetailPage() {
                   </span>
 
                   <span
-                    className="font-medium text-amber-700"
+                    className="font-medium text-warning-text"
                     aria-label={`${review.rating} sao`}
                   >
                     {'★'.repeat(

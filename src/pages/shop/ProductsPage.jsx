@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { catalogApi } from '../../api/catalog'
 import { unwrapPage } from '../../types/store'
 import { useCart } from '../../context/CartContext'
+import { Breadcrumb } from '../../components/Breadcrumb'
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from '../../components/Icons'
 import { ProductCard, ProductCardSkeleton } from '../../components/ProductCard'
 
@@ -57,9 +58,8 @@ export function ProductsPage() {
   const [errorMessage, setErrorMessage] = useState('')
 
   const urlKeyword = searchParams.get('keyword') ?? searchParams.get('q') ?? ''
-  const [selectedCategory, setSelectedCategory] = useState(
-    searchParams.get('category') || 'ALL',
-  )
+  const urlCategory = searchParams.get('category') || 'ALL'
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory)
   const [searchQuery, setSearchQuery] = useState(urlKeyword)
   const [debouncedQuery, setDebouncedQuery] = useState(urlKeyword)
   const [sortBy, setSortBy] = useState('featured')
@@ -111,6 +111,16 @@ export function ProductsPage() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    setSelectedCategory(urlCategory)
+    if (urlCategory === 'ALL') {
+      setSocket('')
+      setFormFactor('')
+      setRamType('')
+    }
+    setCurrentPage(1)
+  }, [urlCategory])
 
   useEffect(() => {
     setSearchQuery(urlKeyword)
@@ -406,8 +416,17 @@ export function ProductsPage() {
     window.setTimeout(() => setToastMessage(''), 2500)
   }
 
+  const breadcrumbItems = [
+    { label: 'Trang chủ', to: '/' },
+    selectedCategory === 'ALL'
+      ? { label: 'Linh kiện' }
+      : { label: 'Linh kiện', to: '/products' },
+    ...(selectedCategory !== 'ALL' ? [{ label: activeCategoryLabel }] : []),
+  ]
+
   return (
     <div className="space-y-8" ref={listTopRef}>
+      <Breadcrumb items={breadcrumbItems} />
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl border border-brand-200 bg-white/95 px-4 py-3 text-sm font-medium text-brand-900 shadow-xl backdrop-blur-md transition-all animate-in slide-in-from-bottom-5">
           <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" />
