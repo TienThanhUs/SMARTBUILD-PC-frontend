@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { buildPcWithAi, checkBuildCompatibility } from '../../api/aiBuilder'
 import { catalogApi } from '../../api/catalog'
+import { useCart } from '../../context/CartContext'
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -49,6 +50,9 @@ function summarizeSpecs(specs) {
 }
 
 export function AiBuilderPage() {
+  const navigate = useNavigate()
+  const { addBatchToCart } = useCart()
+
   const [userPrompt, setUserPrompt] = useState(
     'Build dàn PC chơi game 2K mượt mà, tản nhiệt mát mẻ, dễ nâng cấp về sau.'
   )
@@ -64,6 +68,8 @@ export function AiBuilderPage() {
   const [estimatedWattage, setEstimatedWattage] = useState(0)
   const [warnings, setWarnings] = useState([])
   const [checkingCompat, setCheckingCompat] = useState(false)
+  const [addingBatch, setAddingBatch] = useState(false)
+  const [batchError, setBatchError] = useState('')
 
   // Modal state for swapping a slot
   const [editingSlot, setEditingSlot] = useState(null)
@@ -155,6 +161,29 @@ export function AiBuilderPage() {
       setWarnings([err.message || 'Không kiểm tra được tương thích.'])
     } finally {
       setCheckingCompat(false)
+    }
+  }
+
+  const handleAddAllToCart = async () => {
+    const items = SLOT_ORDER.map((s) => components[s.key]?.id)
+      .filter(Boolean)
+      .map((productId) => ({ productId, quantity: 1 }))
+
+    if (items.length === 0) return
+
+    setAddingBatch(true)
+    setBatchError('')
+    try {
+      await addBatchToCart(items)
+      navigate('/cart')
+    } catch (err) {
+      if (err.status === 401) {
+        navigate('/login', { state: { from: '/ai-builder' } })
+        return
+      }
+      setBatchError(err.message || 'Không thể thêm trọn bộ vào giỏ hàng.')
+    } finally {
+      setAddingBatch(false)
     }
   }
 
@@ -329,6 +358,7 @@ export function AiBuilderPage() {
               <section className="card divide-y divide-border overflow-hidden">
                 {SLOT_ORDER.map((slot) => {
                   const item = components[slot.key]
+
                   return (
                     <div
                       key={slot.key}
@@ -432,6 +462,12 @@ export function AiBuilderPage() {
                   </div>
                 )}
 
+                {batchError && (
+                  <p role="alert" className="text-sm text-error-text">
+                    {batchError}
+                  </p>
+                )}
+
                 <div className="flex flex-col justify-between gap-4 border-t border-border pt-4 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-xs text-text-muted">Tổng chi phí dự kiến</p>
@@ -441,12 +477,12 @@ export function AiBuilderPage() {
                   </div>
                   <button
                     type="button"
-                    disabled
-                    title="Tính năng Giỏ hàng đang được hoàn thiện ở phân hệ Cart"
-                    className="btn-coming-soon min-h-11 px-4"
+                    disabled={addingBatch || selectedCount === 0}
+                    onClick={handleAddAllToCart}
+                    className="btn-primary min-h-11 px-4"
                   >
                     <ShoppingCartIcon className="size-4" />
-                    <span>Thêm trọn bộ vào giỏ (Sắp có)</span>
+                    <span>{addingBatch ? 'Đang thêm...' : 'Thêm trọn bộ vào giỏ'}</span>
                   </button>
                 </div>
               </section>
@@ -492,6 +528,7 @@ export function AiBuilderPage() {
               {candidatesStatus === 'success' &&
                 slotCandidates.map((cand) => {
                   const isCurrent = components[editingSlot]?.id === cand.id
+
                   return (
                     <div
                       key={cand.id}

@@ -153,6 +153,14 @@ export function CartProvider({ children }) {
     [requireCustomer, applyResult],
   )
 
+  const addBatchToCart = useCallback(
+    async (items) => {
+      requireCustomer()
+      return applyResult(await cartApi.addBatch(items))
+    },
+    [requireCustomer, applyResult],
+  )
+
   // Cập nhật lạc quan: đổi giỏ ở client ngay, rồi mới gọi API.
   // Bấm nhanh nhiều lần thì chỉ nhận response của lần bấm cuối (tránh response cũ ghi đè);
   // lỗi thì tải lại giỏ từ server để quay về trạng thái thật.
@@ -230,6 +238,7 @@ export function CartProvider({ children }) {
       couponNotice,
       itemCount: cart.totalQuantity,
       addToCart,
+      addBatchToCart,
       updateQty,
       removeItem,
       applyCoupon,
@@ -237,7 +246,7 @@ export function CartProvider({ children }) {
       refreshCart,
       clearCart,
     }),
-    [cart, loading, ready, error, couponNotice, addToCart, updateQty, removeItem, applyCoupon, removeCoupon, refreshCart, clearCart],
+    [cart, loading, ready, error, couponNotice, addToCart, addBatchToCart, updateQty, removeItem, applyCoupon, removeCoupon, refreshCart, clearCart],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

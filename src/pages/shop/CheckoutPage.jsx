@@ -88,6 +88,7 @@ export function CheckoutPage() {
   const [placed, setPlaced] = useState(null) // { id, code, total } khi đặt hàng xong
   const [submitError, setSubmitError] = useState('')
   const errorRef = useRef(null)
+  const idempotencyKeyRef = useRef(null)
 
   const loadAddresses = useCallback(async (preferId) => {
     try {
@@ -133,6 +134,12 @@ export function CheckoutPage() {
     setPlacing(true)
     setSubmitError('')
     setUnpaidOrder(null)
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }
 
     let result
     try {
@@ -141,9 +148,12 @@ export function CheckoutPage() {
         paymentMethod,
         couponCode: cart.coupon?.code,
         note,
+        idempotencyKey: idempotencyKeyRef.current,
       })
+      idempotencyKeyRef.current = null
     } catch (err) {
       placingRef.current = false
+      idempotencyKeyRef.current = null
       setPlacing(false)
       showSubmitError(err.message || 'Không đặt được đơn hàng.')
       return
@@ -172,7 +182,7 @@ export function CheckoutPage() {
     setPlaced({
       id: orderId,
       code: orderCode,
-      total: Number(result?.total ?? result?.finalAmount ?? cart.total),
+      total: Number(result?.finalPrice ?? result?.total ?? result?.finalAmount ?? cart.total),
     })
     clearCart()
   }

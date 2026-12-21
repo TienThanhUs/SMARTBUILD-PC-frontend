@@ -121,6 +121,7 @@ export const cartApi = {
   // theo spreadsheet; Jackson bỏ qua field thừa nên an toàn với cả hai bản.
   addItem: (productId, quantity = 1, itemType = 'PRODUCT') =>
     apiClient.post('/cart/items', { productId, itemType, itemId: productId, quantity }).then(unwrap),
+  addBatch: (items) => apiClient.post('/cart/add-batch', { items }).then(unwrap),
   updateItem: (cartItemId, quantity) =>
     apiClient.patch(`/cart/items/${cartItemId}`, { quantity }).then(unwrap),
   removeItem: (cartItemId) => apiClient.delete(`/cart/items/${cartItemId}`).then(unwrap),
