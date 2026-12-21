@@ -35,11 +35,12 @@ export function ProductsPage() {
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
 
+  const urlKeyword = searchParams.get('keyword') ?? searchParams.get('q') ?? ''
   const [selectedCategory, setSelectedCategory] = useState(
     searchParams.get('category') || 'ALL',
   )
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
-  const [debouncedQuery, setDebouncedQuery] = useState(searchParams.get('q') || '')
+  const [searchQuery, setSearchQuery] = useState(urlKeyword)
+  const [debouncedQuery, setDebouncedQuery] = useState(urlKeyword)
   const [sortBy, setSortBy] = useState('featured')
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -88,13 +89,30 @@ export function ProductsPage() {
   }, [])
 
   useEffect(() => {
+    setSearchQuery(urlKeyword)
+    setDebouncedQuery(urlKeyword)
+    setCurrentPage(1)
+  }, [urlKeyword])
+
+  useEffect(() => {
     const timer = setTimeout(() => {
+      const trimmed = searchQuery.trim()
       setDebouncedQuery(searchQuery)
       setCurrentPage(1)
+      if (trimmed !== urlKeyword.trim()) {
+        const next = new URLSearchParams(searchParams)
+        next.delete('q')
+        if (trimmed) {
+          next.set('keyword', trimmed)
+        } else {
+          next.delete('keyword')
+        }
+        setSearchParams(next, { replace: true })
+      }
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [searchQuery])
+  }, [searchQuery, urlKeyword, searchParams, setSearchParams])
 
   useEffect(() => {
     let active = true
@@ -112,7 +130,7 @@ export function ProductsPage() {
     }
 
     if (debouncedQuery.trim()) {
-      params.q = debouncedQuery.trim()
+      params.keyword = debouncedQuery.trim()
     }
 
     if (minPrice !== '') {
@@ -411,7 +429,7 @@ export function ProductsPage() {
       </div>
 
       {errorMessage && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text">
           {errorMessage}
         </p>
       )}
@@ -472,12 +490,12 @@ export function ProductsPage() {
             sản phẩm
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <nav aria-label="Phân trang" className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
-              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Trang trước"
               title="Trang trước"
             >
@@ -493,10 +511,11 @@ export function ProductsPage() {
                   key={pageNumber}
                   type="button"
                   onClick={() => handlePageChange(pageNumber)}
-                  className={`size-9 rounded-lg text-xs font-semibold transition ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`min-h-11 min-w-11 rounded-xl px-3 text-xs font-semibold transition ${
                     isActive
                       ? 'bg-brand-600 text-white shadow-xs'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border border-border bg-surface text-text-secondary hover:bg-surface-muted'
                   }`}
                 >
                   {pageNumber}
@@ -508,13 +527,13 @@ export function ProductsPage() {
               type="button"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-surface text-text-secondary transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Trang sau"
               title="Trang sau"
             >
               <ChevronRightIcon className="size-4" />
             </button>
-          </div>
+          </nav>
         </div>
       )}
     </div>
