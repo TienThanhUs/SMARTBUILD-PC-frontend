@@ -53,6 +53,10 @@ export const router = createBrowserRouter([
         path: '/ai-builder',
         element: <AiBuilderPage />,
       },
+      {
+        path: '/checkout/result',
+        element: <PaymentResultPage />,
+      },
       { path: '/combos', element: todo('Combo PC', ['GET /combos', 'POST /cart/items']) },
       { path: '/combos/:id', element: todo('Chi tiết combo', ['GET /combos/{id}']) },
 
@@ -73,7 +77,6 @@ export const router = createBrowserRouter([
             element: <CartPage />,
           },
           { path: '/checkout', element: <CheckoutPage /> },
-          { path: '/checkout/result', element: <PaymentResultPage /> },
           { path: '/orders', element: todo('Đơn hàng của tôi', ['GET /orders/my']) },
           {
             path: '/orders/:id',
