@@ -31,7 +31,7 @@ export function ResetPasswordPage() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-ink">Đặt lại mật khẩu</h1>
-        <p className="mt-1 text-sm text-slate-500">Thiết lập mật khẩu bảo mật mới cho tài khoản của bạn.</p>
+        <p className="mt-1 text-sm text-text-muted">Thiết lập mật khẩu bảo mật mới cho tài khoản của bạn.</p>
       </div>
 
       <div>
@@ -41,6 +41,7 @@ export function ResetPasswordPage() {
           name="password"
           required
           autoComplete="new-password"
+          aria-describedby="reset-password-hint"
           placeholder="Tối thiểu 8 ký tự"
           value={password}
           onChange={(e) => {
@@ -48,7 +49,7 @@ export function ResetPasswordPage() {
             setPassword(e.target.value)
           }}
         />
-        <p className="mt-1 text-xs text-slate-400">Mật khẩu cần ít nhất 8 ký tự.</p>
+        <p id="reset-password-hint" className="mt-1 text-xs text-text-muted">Mật khẩu cần ít nhất 8 ký tự.</p>
       </div>
 
       <div>
@@ -73,7 +74,7 @@ export function ResetPasswordPage() {
         {submitting ? 'Đang lưu…' : 'Lưu mật khẩu mới'}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-text-secondary">
         <Link to="/login" className="font-medium text-brand-600 hover:underline">
           Quay lại đăng nhập
         </Link>

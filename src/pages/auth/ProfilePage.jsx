@@ -72,24 +72,24 @@ export function ProfilePage() {
       <section className="card p-6 space-y-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-ink">Hồ sơ cá nhân</h1>
-          <p className="mt-1 text-sm text-slate-500">Thông tin tài khoản của bạn trên SmartBuild PC.</p>
+          <p className="mt-1 text-sm text-text-muted">Thông tin tài khoản của bạn trên SmartBuild PC.</p>
         </div>
 
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
           <div>
-            <dt className="text-slate-500">Họ và tên</dt>
+            <dt className="text-text-muted">Họ và tên</dt>
             <dd className="mt-1 font-medium text-ink">{profile?.fullName || '—'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Email</dt>
+            <dt className="text-text-muted">Email</dt>
             <dd className="mt-1 font-medium text-ink">{profile?.email || '—'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Số điện thoại</dt>
+            <dt className="text-text-muted">Số điện thoại</dt>
             <dd className="mt-1 font-medium text-ink">{profile?.phone || '—'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Vai trò</dt>
+            <dt className="text-text-muted">Vai trò</dt>
             <dd className="mt-1 font-medium text-ink">{profile?.role || '—'}</dd>
           </div>
         </dl>
@@ -98,17 +98,17 @@ export function ProfilePage() {
       <section className="card p-6 space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">Sổ địa chỉ nhận hàng</h2>
-          <p className="mt-1 text-sm text-slate-500">Danh sách địa chỉ giao hàng đã lưu.</p>
+          <p className="mt-1 text-sm text-text-muted">Danh sách địa chỉ giao hàng đã lưu.</p>
         </div>
 
         {addresses.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-text-muted">
             Bạn chưa có địa chỉ nhận hàng nào được lưu.
           </div>
         ) : (
           <ul className="space-y-3">
             {addresses.map((addr) => (
-              <li key={addr.id} className="rounded-lg border border-slate-200 p-4 text-sm">
+              <li key={addr.id} className="rounded-lg border border-border p-4 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-ink">
                     {addr.recipientName} — {addr.phone}
@@ -119,7 +119,7 @@ export function ProfilePage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-slate-600">
+                <p className="mt-1 text-text-secondary">
                   {[addr.street, addr.ward, addr.district, addr.city].filter(Boolean).join(', ')}
                 </p>
               </li>

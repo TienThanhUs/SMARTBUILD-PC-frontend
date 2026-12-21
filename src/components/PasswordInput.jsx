@@ -27,14 +27,13 @@ export function PasswordInput({
         autoComplete={autoComplete}
         required={required}
         disabled={disabled}
-        className={`input pr-10 ${className}`}
+        className={`input pr-12 ${className}`}
         {...rest}
       />
       <button
         type="button"
-        tabIndex={-1}
         onClick={() => setShow((prev) => !prev)}
-        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition hover:text-slate-600 focus:outline-none"
+        className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-xl text-text-muted transition hover:text-ink"
         aria-label={show ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
         title={show ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
       >

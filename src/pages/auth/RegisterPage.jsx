@@ -82,7 +82,7 @@ export function RegisterPage() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-ink">Tạo tài khoản</h1>
-        <p className="mt-1 text-sm text-slate-500">Đăng ký để lưu cấu hình PC và đặt hàng dễ dàng.</p>
+        <p className="mt-1 text-sm text-text-muted">Đăng ký để lưu cấu hình PC và đặt hàng dễ dàng.</p>
       </div>
 
       {/* Họ và tên */}
@@ -128,12 +128,13 @@ export function RegisterPage() {
           type="tel"
           autoComplete="tel"
           required
+          aria-describedby="phone-hint"
           placeholder="0912 345 678"
           className="input"
           value={form.phone}
           onChange={onChange}
         />
-        <p className="mt-1 text-xs text-slate-400">
+        <p id="phone-hint" className="mt-1 text-xs text-text-muted">
           Sử dụng định dạng số điện thoại Việt Nam (VD: 09xx, 08xx, 03xx...).
         </p>
       </div>
@@ -146,11 +147,12 @@ export function RegisterPage() {
           name="password"
           autoComplete="new-password"
           required
+          aria-describedby="password-hint"
           placeholder="Tối thiểu 8 ký tự"
           value={form.password}
           onChange={onChange}
         />
-        <p className="mt-1 text-xs text-slate-400">Mật khẩu cần ít nhất 8 ký tự.</p>
+        <p id="password-hint" className="mt-1 text-xs text-text-muted">Mật khẩu cần ít nhất 8 ký tự.</p>
       </div>
 
       {/* Nhập lại mật khẩu */}
@@ -174,7 +176,7 @@ export function RegisterPage() {
         {submitting ? 'Đang đăng ký…' : 'Đăng ký'}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-text-secondary">
         Đã có tài khoản?{' '}
         <Link to="/login" className="font-medium text-brand-600 hover:underline">
           Đăng nhập

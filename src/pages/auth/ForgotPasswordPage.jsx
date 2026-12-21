@@ -17,12 +17,12 @@ export function ForgotPasswordPage() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-ink">Quên mật khẩu</h1>
-        <p className="mt-1 text-sm text-slate-500">Nhập email, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.</p>
+        <p className="mt-1 text-sm text-text-muted">Nhập email, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.</p>
       </div>
 
       {message ? (
         <div className="space-y-4">
-          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-800">
+          <p className="rounded-lg border border-success-border bg-success-bg px-3 py-2.5 text-sm font-medium text-success-text">
             {message}
           </p>
           <Link to="/login" className="btn-primary block w-full text-center">

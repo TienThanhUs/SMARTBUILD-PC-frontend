@@ -14,11 +14,7 @@ function StockBadge({ quantity }) {
   const level = stockLevel(quantity)
   if (level === 'out') return <span className="badge-error">Hết hàng</span>
   if (level === 'low') {
-    return (
-      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-        Sắp hết
-      </span>
-    )
+    return <span className="badge-warning">Sắp hết</span>
   }
   return null
 }

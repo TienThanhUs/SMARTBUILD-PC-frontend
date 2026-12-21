@@ -44,7 +44,7 @@ export function LoginPage() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-ink">Đăng nhập</h1>
-        <p className="mt-1 text-sm text-slate-500">Chào mừng bạn quay lại SmartBuild PC.</p>
+        <p className="mt-1 text-sm text-text-muted">Chào mừng bạn quay lại SmartBuild PC.</p>
       </div>
 
       <div>
@@ -87,7 +87,7 @@ export function LoginPage() {
         {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-text-secondary">
         Chưa có tài khoản?{' '}
         <Link to="/register" className="font-medium text-brand-600 hover:underline">
           Đăng ký

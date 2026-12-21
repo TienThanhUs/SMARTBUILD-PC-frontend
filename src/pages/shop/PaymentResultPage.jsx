@@ -197,7 +197,7 @@ function ResultCard({ tone, title, text, details, actions }) {
             success
               ? 'bg-success-bg text-success-text ring-success-bg/50'
               : pending
-                ? 'bg-amber-50 text-amber-700 ring-amber-50/50'
+                ? 'bg-warning-bg text-warning-text ring-warning-bg/50'
                 : 'bg-error-bg text-error-text ring-error-bg/50'
           }`}
         >

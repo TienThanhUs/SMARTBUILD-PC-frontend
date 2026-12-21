@@ -142,14 +142,15 @@ export function StaffOrdersPage() {
         <>
           <div className="card hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
+              <caption className="sr-only">Danh sách đơn hàng của khách hàng</caption>
               <thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Mã đơn</th>
-                  <th className="px-4 py-3 font-semibold">Khách hàng</th>
-                  <th className="px-4 py-3 font-semibold">Ngày đặt</th>
-                  <th className="px-4 py-3 font-semibold">Thanh toán</th>
-                  <th className="px-4 py-3 text-right font-semibold">Tổng tiền</th>
-                  <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Mã đơn</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Ngày đặt</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Thanh toán</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">Tổng tiền</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

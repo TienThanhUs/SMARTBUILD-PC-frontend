@@ -114,7 +114,7 @@ export function OrderHistoryPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Đơn hàng của tôi</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-text-muted">
           Theo dõi trạng thái và lịch sử mua hàng.
         </p>
       </div>
@@ -123,11 +123,12 @@ export function OrderHistoryPage() {
         {STATUSES.map(s => (
           <button
             key={s}
+            type="button"
             onClick={() => handleStatusChange(s)}
-            className={`rounded-full px-4 py-2 text-sm font-medium ${
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition ${
               status === s
                 ? 'bg-brand-600 text-white'
-                : 'border border-slate-200 bg-white text-slate-600'
+                : 'border border-border bg-surface text-text-secondary hover:bg-surface-muted'
             }`}
           >
             {LABELS[s]}
@@ -138,7 +139,7 @@ export function OrderHistoryPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text"
         >
           <p>{error}</p>
           <button
