@@ -28,6 +28,27 @@ const SORT_OPTIONS = [
 
 const ITEMS_PER_PAGE = 12
 
+const SPEC_FILTERS_BY_CATEGORY = {
+  CPU: ['socket'],
+  MAINBOARD: ['socket', 'formFactor', 'ramType'],
+  RAM: ['ramType'],
+}
+
+const SPEC_FILTER_CONFIG = {
+  socket: {
+    label: 'Socket',
+    options: ['LGA1700', 'AM4', 'AM5'],
+  },
+  formFactor: {
+    label: 'Form factor',
+    options: ['Micro-ATX', 'ATX'],
+  },
+  ramType: {
+    label: 'Loại RAM',
+    options: ['DDR4', 'DDR5'],
+  },
+}
+
 export function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [rawProducts, setRawProducts] = useState([])
@@ -47,8 +68,11 @@ export function ProductsPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [totalElements, setTotalElements] = useState(0)
 
-  const [minPrice, setMinPrice] = useState('')
-  const [maxPrice, setMaxPrice] = useState('')
+  const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '')
+  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '')
+  const [socket, setSocket] = useState(searchParams.get('socket') || '')
+  const [formFactor, setFormFactor] = useState(searchParams.get('formFactor') || '')
+  const [ramType, setRamType] = useState(searchParams.get('ramType') || '')
   const [color, setColor] = useState('')
   const [toastMessage, setToastMessage] = useState('')
 
@@ -145,6 +169,18 @@ export function ProductsPage() {
       params.color = color.trim()
     }
 
+    if (socket) {
+      params.socket = socket
+    }
+
+    if (formFactor) {
+      params.formFactor = formFactor
+    }
+
+    if (ramType) {
+      params.ramType = ramType
+    }
+
     catalogApi.getProducts(params)
       .then((data) => {
         if (!active) return
@@ -175,6 +211,9 @@ export function ProductsPage() {
     debouncedQuery,
     minPrice,
     maxPrice,
+    socket,
+    formFactor,
+    ramType,
     color,
     currentPage,
   ])
@@ -216,16 +255,40 @@ export function ProductsPage() {
     })
   }
 
+  const updateFilterParam = (key, value) => {
+    const next = new URLSearchParams(searchParams)
+    if (value) {
+      next.set(key, value)
+    } else {
+      next.delete(key)
+    }
+    setSearchParams(next, { replace: true })
+  }
+
   const handleSelectCategory = (key) => {
     setSelectedCategory(key)
     setCurrentPage(1)
 
+    const allowed = SPEC_FILTERS_BY_CATEGORY[key] || []
     const next = new URLSearchParams(searchParams)
 
     if (key === 'ALL') {
       next.delete('category')
     } else {
       next.set('category', key)
+    }
+
+    if (!allowed.includes('socket')) {
+      setSocket('')
+      next.delete('socket')
+    }
+    if (!allowed.includes('formFactor')) {
+      setFormFactor('')
+      next.delete('formFactor')
+    }
+    if (!allowed.includes('ramType')) {
+      setRamType('')
+      next.delete('ramType')
     }
 
     setSearchParams(next, { replace: true })
@@ -238,10 +301,87 @@ export function ProductsPage() {
     setSortBy('featured')
     setMinPrice('')
     setMaxPrice('')
+    setSocket('')
+    setFormFactor('')
+    setRamType('')
     setColor('')
     setCurrentPage(1)
     setSearchParams({}, { replace: true })
   }
+
+  const allowedSpecFilters = SPEC_FILTERS_BY_CATEGORY[selectedCategory] || []
+  const specFilterValues = { socket, formFactor, ramType }
+  const specFilterSetters = {
+    socket: setSocket,
+    formFactor: setFormFactor,
+    ramType: setRamType,
+  }
+
+  const activeCategoryLabel =
+    categories.find((c) => c.key === selectedCategory)?.label || selectedCategory
+
+  const activeFilterChips = [
+    selectedCategory !== 'ALL' && {
+      key: 'category',
+      label: `Danh mục: ${activeCategoryLabel}`,
+      onRemove: () => handleSelectCategory('ALL'),
+    },
+    debouncedQuery.trim() && {
+      key: 'keyword',
+      label: `Từ khóa: ${debouncedQuery.trim()}`,
+      onRemove: () => {
+        setSearchQuery('')
+        setDebouncedQuery('')
+        setCurrentPage(1)
+        updateFilterParam('keyword', '')
+      },
+    },
+    minPrice !== '' && {
+      key: 'minPrice',
+      label: `Giá từ: ${Number(minPrice).toLocaleString('vi-VN')}đ`,
+      onRemove: () => {
+        setMinPrice('')
+        setCurrentPage(1)
+        updateFilterParam('minPrice', '')
+      },
+    },
+    maxPrice !== '' && {
+      key: 'maxPrice',
+      label: `Giá đến: ${Number(maxPrice).toLocaleString('vi-VN')}đ`,
+      onRemove: () => {
+        setMaxPrice('')
+        setCurrentPage(1)
+        updateFilterParam('maxPrice', '')
+      },
+    },
+    socket && {
+      key: 'socket',
+      label: `Socket: ${socket}`,
+      onRemove: () => {
+        setSocket('')
+        setCurrentPage(1)
+        updateFilterParam('socket', '')
+      },
+    },
+    formFactor && {
+      key: 'formFactor',
+      label: `Form factor: ${formFactor}`,
+      onRemove: () => {
+        setFormFactor('')
+        setCurrentPage(1)
+        updateFilterParam('formFactor', '')
+      },
+    },
+    ramType && {
+      key: 'ramType',
+      label: `Loại RAM: ${ramType}`,
+      onRemove: () => {
+        setRamType('')
+        setCurrentPage(1)
+        updateFilterParam('ramType', '')
+      },
+    },
+  ].filter(Boolean)
 
   const handleAddToCart = async (product) => {
     if (
@@ -388,8 +528,10 @@ export function ProductsPage() {
           min="0"
           value={minPrice}
           onChange={(event) => {
-            setMinPrice(event.target.value)
+            const val = event.target.value
+            setMinPrice(val)
             setCurrentPage(1)
+            updateFilterParam('minPrice', val)
           }}
           placeholder="Giá từ"
           className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -401,12 +543,39 @@ export function ProductsPage() {
           min="0"
           value={maxPrice}
           onChange={(event) => {
-            setMaxPrice(event.target.value)
+            const val = event.target.value
+            setMaxPrice(val)
             setCurrentPage(1)
+            updateFilterParam('maxPrice', val)
           }}
           placeholder="Giá đến"
           className="w-32 rounded-lg border border-slate-200 px-3 py-2 text-sm"
         />
+
+        {allowedSpecFilters.map((specKey) => {
+          const config = SPEC_FILTER_CONFIG[specKey]
+          return (
+            <select
+              key={specKey}
+              aria-label={config.label}
+              value={specFilterValues[specKey]}
+              onChange={(event) => {
+                const val = event.target.value
+                specFilterSetters[specKey](val)
+                setCurrentPage(1)
+                updateFilterParam(specKey, val)
+              }}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-ink"
+            >
+              <option value="">{config.label}: Tất cả</option>
+              {config.options.map((opt) => (
+                <option key={opt} value={opt}>
+                  {config.label}: {opt}
+                </option>
+              ))}
+            </select>
+          )
+        })}
 
         <input
           aria-label="Màu sắc"
@@ -427,6 +596,28 @@ export function ProductsPage() {
           Xóa bộ lọc
         </button>
       </div>
+
+      {activeFilterChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Bộ lọc đang chọn">
+          <span className="text-xs font-medium text-text-muted">Đang lọc:</span>
+          {activeFilterChips.map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex items-center gap-1 rounded-full border border-brand-100 bg-brand-50 pl-3 pr-1.5 py-1 text-xs font-medium text-brand-700"
+            >
+              <span>{chip.label}</span>
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                aria-label={`Xóa ${chip.label}`}
+                className="inline-flex size-5 items-center justify-center rounded-full hover:bg-brand-100"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {errorMessage && (
         <p role="alert" className="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text">
