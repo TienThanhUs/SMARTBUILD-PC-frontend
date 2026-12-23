@@ -54,6 +54,7 @@ export function OrderHistoryPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -103,7 +104,7 @@ export function OrderHistoryPage() {
     return () => {
       active = false
     }
-  }, [status, page])
+  }, [status, page, retry])
 
   function handleStatusChange(newStatus) {
     setStatus(newStatus)
@@ -143,7 +144,7 @@ export function OrderHistoryPage() {
         >
           <p>{error}</p>
           <button
-            onClick={() => setPage(current => current)}
+            onClick={() => setRetry(current => current + 1)}
             className="mt-2 font-medium underline"
           >
             Thử tải lại

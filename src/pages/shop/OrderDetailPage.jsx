@@ -142,6 +142,11 @@ export function OrderDetailPage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [retry, setRetry] = useState(0)
+  const [reviewItem, setReviewItem] = useState(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewMessage, setReviewMessage] = useState('')
 
   useEffect(() => {
     let active = true
@@ -186,6 +191,22 @@ export function OrderDetailPage() {
       active = false
     }
   }, [id, retry])
+
+  const submitReview = async (event) => {
+    event.preventDefault()
+    const productId = reviewItem?.productId ?? reviewItem?.product_id ?? reviewItem?.product?.id ?? reviewItem?.product?.productId
+    if (!productId) { setReviewMessage('Không tìm thấy mã sản phẩm để gửi đánh giá.'); return }
+    setReviewBusy(true)
+    setReviewMessage('')
+    try {
+      await orderApi.createProductReview(productId, { rating: reviewRating, comment: reviewComment.trim() })
+      setReviewMessage('Đánh giá của bạn đã được gửi thành công.')
+      setReviewItem(null)
+      setReviewComment('')
+    } catch (err) {
+      setReviewMessage(err.response?.data?.message ?? err.message ?? 'Không thể gửi đánh giá. Vui lòng thử lại.')
+    } finally { setReviewBusy(false) }
+  }
 
   const cancel = async () => {
     if (busy || order?.status !== 'PENDING') return
@@ -416,6 +437,8 @@ export function OrderDetailPage() {
         </div>
       </section>
 
+      {reviewMessage && <p role="status" className="text-sm text-brand-700">{reviewMessage}</p>}
+
       {message && (
         <p
           role="status"
@@ -423,6 +446,20 @@ export function OrderDetailPage() {
         >
           {message}
         </p>
+      )}
+
+      {reviewItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reviewBusy) setReviewItem(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="review-modal-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between gap-3"><h2 id="review-modal-title" className="text-lg font-bold">Đánh giá sản phẩm</h2><button type="button" disabled={reviewBusy} onClick={() => setReviewItem(null)} className="rounded-lg px-3 py-1 text-slate-500 hover:bg-slate-100">✕</button></div>
+            <p className="mt-2 text-sm text-slate-600">{getItemName(reviewItem)}</p>
+            <form onSubmit={submitReview} className="mt-5 space-y-4">
+              <div><p className="mb-2 text-sm font-medium">Mức độ hài lòng</p><div className="flex gap-2" role="radiogroup" aria-label="Số sao đánh giá">{[1, 2, 3, 4, 5].map((star) => <button key={star} type="button" role="radio" aria-checked={reviewRating === star} aria-label={`${star} sao`} onClick={() => setReviewRating(star)} className={`text-3xl ${star <= reviewRating ? 'text-amber-400' : 'text-slate-300'}`}>★</button>)}</div></div>
+              <label className="block text-sm font-medium">Nhận xét<textarea value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} required maxLength={1000} rows={4} placeholder="Chia sẻ trải nghiệm của bạn về sản phẩm..." className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-brand-500" /></label>
+              <div className="flex justify-end gap-2"><button type="button" disabled={reviewBusy} onClick={() => setReviewItem(null)} className="btn-ghost">Hủy</button><button type="submit" disabled={reviewBusy || !reviewComment.trim()} className="btn-primary disabled:opacity-50">{reviewBusy ? 'Đang gửi...' : 'Gửi đánh giá'}</button></div>
+            </form>
+          </section>
+        </div>
       )}
 
       {status === 'PENDING' && (
