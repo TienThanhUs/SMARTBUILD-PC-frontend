@@ -23,6 +23,7 @@ import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
 import { StaffOrderDetailPage } from './pages/staff/StaffOrderDetailPage'
 import { InventoryPage } from './pages/staff/InventoryPage'
+import { AdminDashboardPage, AdminProductsPage, AdminCategoriesPage, AdminCouponsPage, AdminUsersPage } from './pages/admin/AdminPages'
 import { StaffOrdersPage } from './pages/staff/StaffOrdersPage'
 
 // Routes follow the "URL liên quan" column of SmartBuildPC_API_List.
@@ -107,20 +108,14 @@ export const router = createBrowserRouter([
           {
             element: <RequireAuth roles={[ADMIN]} />,
             children: [
-              { path: '/admin/dashboard', element: todo('Dashboard doanh thu', ['GET /admin/dashboard/revenue']) },
+              { path: '/admin/dashboard', element: <AdminDashboardPage /> },
               {
                 path: '/admin/categories',
-                element: todo('Danh mục', ['GET /categories', 'POST /admin/categories', 'PUT /admin/categories/{id}', 'DELETE /admin/categories/{id}']),
+                element: <AdminCategoriesPage />,
               },
               {
                 path: '/admin/products',
-                element: todo('Sản phẩm', [
-                  'GET /admin/products',
-                  'POST /admin/products',
-                  'PUT /admin/products/{id}',
-                  'DELETE /admin/products/{id}',
-                  'POST /media/upload',
-                ]),
+                element: <AdminProductsPage />,
               },
               { path: '/admin/combos', element: todo('Combo', ['GET /admin/combos', 'POST /admin/combos', 'DELETE /admin/combos/{id}']) },
               { path: '/admin/combos/:id', element: todo('Chi tiết combo', ['GET /admin/combos/{id}', 'PUT /admin/combos/{id}']) },
@@ -131,16 +126,11 @@ export const router = createBrowserRouter([
               },
               {
                 path: '/admin/coupons',
-                element: todo('Mã giảm giá', ['GET /admin/coupons', 'POST /admin/coupons', 'PATCH /admin/coupons/{id}/status']),
+                element: <AdminCouponsPage />,
               },
               {
                 path: '/admin/users',
-                element: todo('Tài khoản', [
-                  'GET /admin/users',
-                  'POST /admin/users',
-                  'PATCH /admin/users/{id}/role',
-                  'PATCH /admin/users/{id}/status',
-                ]),
+                element: <AdminUsersPage />,
               },
               { path: '/admin/audit-logs', element: todo('Nhật ký thao tác', ['GET /admin/audit-logs']) },
             ],
