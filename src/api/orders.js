@@ -33,8 +33,10 @@ export const orderApi = {
     return response.data?.data ?? response.data
   },
 
-  async createProductReview(productId, { rating, comment }) {
-    const response = await apiClient.post(`/products/${productId}/reviews`, { rating, comment })
+  async createProductReview(productId, { orderId, rating, comment }) {
+    const body = { rating, comment }
+    if (orderId) body.orderId = orderId
+    const response = await apiClient.post(`/products/${productId}/reviews`, body)
     return response.data?.data ?? response.data
   },
 }

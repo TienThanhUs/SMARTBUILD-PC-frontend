@@ -7,7 +7,6 @@ import { Logo } from '../components/Logo'
 
 const NAV_ITEMS = [
   { to: '/products', label: 'Linh kiện' },
-  { to: '/combos', label: 'Combo PC' },
   { to: '/ai-builder', label: 'AI Builder' },
 ]
 

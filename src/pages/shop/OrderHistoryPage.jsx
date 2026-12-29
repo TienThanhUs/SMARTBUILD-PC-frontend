@@ -169,7 +169,7 @@ export function OrderHistoryPage() {
                   Đơn hàng #{order.orderCode}
                 </p>
 
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-text-muted">
                   {order.createdAt
                     ? new Date(order.createdAt).toLocaleString('vi-VN')
                     : ''}
@@ -194,7 +194,7 @@ export function OrderHistoryPage() {
         </div>
       ) : (
         !error && (
-          <div className="card p-10 text-center text-slate-500">
+          <div className="card p-10 text-center text-text-muted">
             Bạn chưa có đơn hàng nào ở trạng thái này.
           </div>
         )

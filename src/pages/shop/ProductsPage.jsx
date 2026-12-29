@@ -445,12 +445,12 @@ export function ProductsPage() {
             Linh Kiện Máy Tính
           </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-text-muted">
             Dữ liệu linh kiện được tuyển chọn phổ biến nhất tại thị trường Việt Nam
           </p>
         </div>
 
-        <div className="text-xs font-medium text-slate-500">
+        <div className="text-xs font-medium text-text-muted">
           Hiển thị{' '}
           <span className="font-semibold text-brand-600">
             {rawProducts.length}
@@ -462,21 +462,25 @@ export function ProductsPage() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <label htmlFor="products-keyword-input" className="sr-only">
+              Tìm kiếm linh kiện
+            </label>
+            <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
 
             <input
+              id="products-keyword-input"
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Tìm theo tên linh kiện, chipset (RTX 4060, i5-13400F...), socket..."
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-12 text-sm shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              className="min-h-11 w-full rounded-xl border border-border-strong bg-surface py-2.5 pl-10 pr-12 text-sm shadow-xs outline-none transition placeholder:text-text-muted/75 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
             />
 
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-text-muted hover:text-ink"
                 aria-label="Xóa tìm kiếm"
                 title="Xóa tìm kiếm"
               >
@@ -488,7 +492,7 @@ export function ProductsPage() {
           <div className="flex items-center gap-2 shrink-0">
             <label
               htmlFor="sortSelect"
-              className="text-xs font-medium text-slate-500 whitespace-nowrap"
+              className="text-xs font-medium text-text-muted whitespace-nowrap"
             >
               Sắp xếp:
             </label>
@@ -508,7 +512,7 @@ export function ProductsPage() {
           </div>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap gap-2">
           {categories.map((category) => {
             const count = categoryCounts[category.key] || 0
             const isActive = selectedCategory === category.key
@@ -521,20 +525,22 @@ export function ProductsPage() {
                 className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-brand-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200/80 hover:bg-slate-50 hover:text-ink'
+                    : 'bg-surface text-text-secondary ring-1 ring-border hover:bg-surface-muted hover:text-ink'
                 }`}
               >
                 <span>{category.label}</span>
 
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isActive
-                      ? 'bg-white/25 text-white'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {count}
-                </span>
+                {count > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      isActive
+                        ? 'bg-white/25 text-white'
+                        : 'bg-surface-muted text-text-muted'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             )
           })}

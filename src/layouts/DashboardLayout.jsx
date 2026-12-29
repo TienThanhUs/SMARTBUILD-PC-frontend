@@ -13,23 +13,19 @@ const ADMIN_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard' },
   { to: '/admin/categories', label: 'Danh mục' },
   { to: '/admin/products', label: 'Sản phẩm' },
-  { to: '/admin/combos', label: 'Combo' },
-  { to: '/admin/datasets', label: 'Dataset linh kiện' },
-  { to: '/admin/compatibility-rules', label: 'Quy tắc tương thích' },
   { to: '/admin/coupons', label: 'Mã giảm giá' },
   { to: '/admin/users', label: 'Tài khoản' },
-  { to: '/admin/audit-logs', label: 'Nhật ký thao tác' },
 ]
 
 const linkClass = ({ isActive }) =>
-  `block whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-brand-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+  `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+    isActive ? 'bg-brand-600 text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white'
   }`
 
 function SidebarGroup({ title, items }) {
   return (
     <div>
-      <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+      <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">{title}</p>
       <div className="flex gap-1 md:block md:space-y-1">
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} className={linkClass}>
@@ -59,8 +55,8 @@ export function DashboardLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
-          <span className="text-sm text-slate-500">
+        <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
+          <span className="text-sm text-text-muted">
             {isAdmin ? 'Khu vực quản trị' : 'Khu vực nhân viên'}
           </span>
           <AccountMenu />

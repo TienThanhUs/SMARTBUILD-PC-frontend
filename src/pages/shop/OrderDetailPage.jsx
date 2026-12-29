@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { orderApi } from '../../api/orders'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { formatCurrencyVND } from '../../utils/format'
 
 const STEPS = [
@@ -140,6 +141,7 @@ export function OrderDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [message, setMessage] = useState('')
   const [retry, setRetry] = useState(0)
   const [reviewItem, setReviewItem] = useState(null)
@@ -199,7 +201,11 @@ export function OrderDetailPage() {
     setReviewBusy(true)
     setReviewMessage('')
     try {
-      await orderApi.createProductReview(productId, { rating: reviewRating, comment: reviewComment.trim() })
+      await orderApi.createProductReview(productId, {
+        orderId: order?.id ?? Number(id),
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      })
       setReviewMessage('Đánh giá của bạn đã được gửi thành công.')
       setReviewItem(null)
       setReviewComment('')
@@ -210,12 +216,6 @@ export function OrderDetailPage() {
 
   const cancel = async () => {
     if (busy || order?.status !== 'PENDING') return
-
-    const confirmed = window.confirm(
-      'Bạn chắc chắn muốn hủy đơn hàng này?'
-    )
-
-    if (!confirmed) return
 
     setBusy(true)
     setMessage('')
@@ -230,8 +230,10 @@ export function OrderDetailPage() {
         status: updatedOrder?.status || 'CANCELLED',
       }))
 
+      setConfirmCancel(false)
       setMessage('Đã hủy đơn hàng thành công.')
     } catch (err) {
+      setConfirmCancel(false)
       setMessage(
         err.data?.message ??
         err.message ??
@@ -451,7 +453,18 @@ export function OrderDetailPage() {
       {reviewItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reviewBusy) setReviewItem(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="review-modal-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between gap-3"><h2 id="review-modal-title" className="text-lg font-bold">Đánh giá sản phẩm</h2><button type="button" disabled={reviewBusy} onClick={() => setReviewItem(null)} className="rounded-lg px-3 py-1 text-slate-500 hover:bg-slate-100">✕</button></div>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="review-modal-title" className="text-lg font-bold text-ink">Đánh giá sản phẩm</h2>
+              <button
+                type="button"
+                aria-label="Đóng hộp thoại đánh giá"
+                disabled={reviewBusy}
+                onClick={() => setReviewItem(null)}
+                className="inline-flex size-11 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted"
+              >
+                ✕
+              </button>
+            </div>
             <p className="mt-2 text-sm text-slate-600">{getItemName(reviewItem)}</p>
             <form onSubmit={submitReview} className="mt-5 space-y-4">
               <div><p className="mb-2 text-sm font-medium">Mức độ hài lòng</p><div className="flex gap-2" role="radiogroup" aria-label="Số sao đánh giá">{[1, 2, 3, 4, 5].map((star) => <button key={star} type="button" role="radio" aria-checked={reviewRating === star} aria-label={`${star} sao`} onClick={() => setReviewRating(star)} className={`text-3xl ${star <= reviewRating ? 'text-amber-400' : 'text-slate-300'}`}>★</button>)}</div></div>
@@ -466,12 +479,22 @@ export function OrderDetailPage() {
         <button
           type="button"
           disabled={busy}
-          onClick={cancel}
-          className="rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          onClick={() => setConfirmCancel(true)}
+          className="min-h-11 rounded-xl bg-error-text px-5 py-3 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
         >
           {busy ? 'Đang hủy...' : 'Hủy đơn hàng'}
         </button>
       )}
+
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Hủy đơn hàng"
+        message="Bạn chắc chắn muốn hủy đơn hàng này? Tồn kho sản phẩm sẽ được hoàn lại."
+        confirmLabel="Xác nhận hủy"
+        busy={busy}
+        onConfirm={cancel}
+        onCancel={() => setConfirmCancel(false)}
+      />
     </div>
   )
 }
