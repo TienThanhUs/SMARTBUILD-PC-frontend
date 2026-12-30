@@ -19,6 +19,7 @@ import { formatDong } from '../../utils/pcBuild'
 const ASSEMBLY = {
   PENDING: { level: 0, poster: 'st0' },
   ASSEMBLING: { level: 0.62, poster: 'st1' },
+  SHIPPING: { level: 1, poster: 'st2' },
   DELIVERED: { level: 1, poster: 'st2' },
   CANCELLED: { level: 0, poster: 'st0' },
 }
@@ -90,6 +91,7 @@ function normalizeOrder(data) {
       0
     ),
     finalAmount: Number(
+      raw.finalPrice ??
       raw.finalAmount ??
       raw.final_amount ??
       raw.paymentAmount ??
@@ -102,6 +104,7 @@ function normalizeOrder(data) {
 function getItemName(item) {
   return (
     item.productName ??
+    item.productNameSnapshot ??
     item.product_name ??
     item.name ??
     item.product?.name ??
@@ -341,7 +344,7 @@ export function OrderDetailPage() {
               const reviewing = reviewItem === item
               return (
                 <li key={item.id ?? index} className="line line-order">
-                  <ItemPicture productId={productId} imageUrl={item.imageUrl} />
+                  <ItemPicture productId={productId} imageUrl={item.productImageUrl ?? item.imageUrl} />
                   <div className="line-name">
                     <h3>{productId ? <Link to={`/products/${productId}`}>{name}</Link> : name}</h3>
                     <p className="muted">{item.quantity ?? 1} món, {formatDong(getItemTotal(item))}</p>

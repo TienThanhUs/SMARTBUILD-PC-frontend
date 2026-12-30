@@ -9,6 +9,7 @@ export const ORDER_STEPS = Object.freeze(['PENDING', 'ASSEMBLING', 'DELIVERED'])
 export const ORDER_STATUS_LABELS = Object.freeze({
   PENDING: 'Chờ xác nhận',
   ASSEMBLING: 'Đang lắp ráp',
+  SHIPPING: 'Đang giao',
   DELIVERED: 'Đã giao',
   CANCELLED: 'Đã hủy',
 })
@@ -16,6 +17,7 @@ export const ORDER_STATUS_LABELS = Object.freeze({
 const ALIASES = {
   PENDING: ['PENDING', 'CHO_XAC_NHAN'],
   ASSEMBLING: ['ASSEMBLING', 'DANG_LAP_RAP', 'PROCESSING', 'CONFIRMED'],
+  SHIPPING: ['SHIPPING', 'DANG_GIAO'],
   DELIVERED: ['DELIVERED', 'DA_GIAO', 'COMPLETED', 'DA_HOAN_THANH'],
   CANCELLED: ['CANCELLED', 'CANCELED', 'DA_HUY'],
 }
@@ -23,6 +25,7 @@ const ALIASES = {
 const VIETNAMESE_CODES = {
   PENDING: 'CHO_XAC_NHAN',
   ASSEMBLING: 'DANG_LAP_RAP',
+  SHIPPING: 'DANG_GIAO',
   DELIVERED: 'DA_GIAO',
   CANCELLED: 'DA_HUY',
 }
@@ -43,8 +46,12 @@ export function toApiOrderStatus(status, rawSample) {
   return VIETNAMESE_SET.has(sample) ? VIETNAMESE_CODES[status] ?? status : status
 }
 
+// Backend có thêm bước tùy chọn SHIPPING (Đang giao) giữa lắp ráp và đã giao. Thanh tiến
+// trình vẫn ba bước, đơn đang giao đứng ở bước lắp ráp đã qua.
+export const stepIndex = (status) => ORDER_STEPS.indexOf(status === 'SHIPPING' ? 'ASSEMBLING' : status)
+
 export function nextStatus(status) {
-  const index = ORDER_STEPS.indexOf(status)
+  const index = stepIndex(status)
   if (index === -1 || index === ORDER_STEPS.length - 1) return null
   return ORDER_STEPS[index + 1]
 }

@@ -28,7 +28,7 @@ function normalizeItem(raw = {}) {
   return {
     productId: pick(raw.productId, raw.product_id, raw.itemId, raw.product?.id),
     name: pick(raw.productName, raw.product_name, raw.name, raw.product?.name, 'Sản phẩm'),
-    image: pick(raw.image, raw.imageUrl, raw.thumbnail, raw.product?.image, raw.product?.imageUrl) ?? null,
+    image: pick(raw.image, raw.productImageUrl, raw.imageUrl, raw.thumbnail, raw.product?.image, raw.product?.imageUrl) ?? null,
     price,
     quantity,
     subtotal: Number(pick(raw.subtotal, raw.totalPrice, raw.total_price, price * quantity)),
@@ -56,7 +56,7 @@ export function normalizeStaffOrder(input) {
     customerEmail: pick(raw.customerEmail, customer.email) ?? '',
     customerPhone: pick(raw.customerPhone, customer.phone) ?? '',
     createdAt: pick(raw.createdAt, raw.created_at, raw.orderDate) ?? null,
-    total: Number(pick(raw.total, raw.finalAmount, raw.final_amount, raw.totalAmount, 0)),
+    total: Number(pick(raw.total, raw.finalPrice, raw.finalAmount, raw.final_amount, raw.totalAmount, 0)),
     subtotal: Number(pick(raw.subtotal, raw.subTotal, raw.totalAmount, 0)),
     discount: Number(pick(raw.discount, raw.discountAmount, raw.discount_amount, 0)),
     paymentMethod: String(pick(raw.paymentMethod, raw.payment_method, raw.payment?.method) ?? '').toUpperCase(),

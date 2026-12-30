@@ -26,20 +26,14 @@ export function recallVnpayOrder() {
 const verifyRequests = new Map()
 
 export const paymentApi = {
-  // Kiểu (b): đơn đã tạo nhưng response không có paymentUrl → xin link riêng.
-  // Sheet API #25: POST /payments { orderId, method }.
+  // Đơn đã tạo nhưng response không có paymentUrl, hoặc khách trả tiền lại → xin link riêng.
   async createVnpay(orderId) {
-    const response = await apiClient.post('/payments', {
-      orderId,
-      method: 'VNPAY',
-      returnUrl: vnpayReturnUrl(),
-    })
+    const response = await apiClient.post('/payments/vnpay/create', { orderId })
     return unwrap(response)
   },
 
-  // Gửi nguyên query VNPay cho backend kiểm tra chữ ký. Backend chưa có
-  // endpoint này (404) hoặc không gọi được thì trả null để UI dùng tạm
-  // kết quả đọc từ query.
+  // Gửi nguyên query VNPay cho backend kiểm tra chữ ký và ghi nhận thanh toán.
+  // Không gọi được hoặc không thấy giao dịch thì trả null, UI báo đang chờ xác nhận.
   verifyVnpayReturn(queryString) {
     if (!verifyRequests.has(queryString)) {
       const request = paymentApi.requestVerify(queryString)
@@ -52,7 +46,7 @@ export const paymentApi = {
 
   async requestVerify(queryString) {
     try {
-      const response = await apiClient.get(`/payments/vnpay-return?${queryString}`)
+      const response = await apiClient.get(`/payments/vnpay-callback?${queryString}`)
       const data = unwrap(response) ?? {}
       const status = String(data.status ?? data.paymentStatus ?? '').toUpperCase()
       const success =

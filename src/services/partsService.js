@@ -7,8 +7,9 @@ import { SLOTS } from '../utils/pcBuild'
 // - Bình thường lấy từ backend (GET /products), có giá và tồn kho thật.
 // - Backend chưa chạy hoặc chưa đủ 8 loại linh kiện thì dùng file JSON mẫu để vẫn xem được giao diện (source = 'demo').
 //   Mã món mẫu có tiền tố "mau-" để không bao giờ trùng mã sản phẩm thật, nhờ vậy không thể mua nhầm.
-const PAGE_SIZE = 100
-const MAX_PAGES = 10
+// Backend từ chối size trên 50 (lỗi 400), khi đó cả trang sẽ rơi về dữ liệu mẫu.
+const PAGE_SIZE = 50
+const MAX_PAGES = 20
 
 const readJson = (url) =>
   fetch(url)

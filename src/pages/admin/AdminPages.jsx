@@ -133,7 +133,7 @@ function Field({ label, children }) {
   )
 }
 
-const PRODUCT_STATUS_LABELS = { ACTIVE: 'Đang bán', OUT_OF_STOCK: 'Hết hàng', INACTIVE: 'Ngừng bán' }
+const PRODUCT_STATUS_LABELS = { ACTIVE: 'Đang bán', OUT_OF_STOCK: 'Hết hàng', INACTIVE: 'Tạm ẩn', DISCONTINUED: 'Ngừng bán' }
 
 const inputClass =
   'min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
@@ -373,6 +373,8 @@ export function AdminProductsPage() {
       status: raw.status,
       imageUrl: raw.imageUrl?.trim() || null,
       description: raw.description?.trim() || null,
+      // Form không có ô màu: gửi lại màu cũ, thiếu trường này backend sẽ xóa màu.
+      color: editing?.color ?? null,
     }
     setBusy(true)
     try {
@@ -544,7 +546,8 @@ export function AdminProductsPage() {
               <select name="status" defaultValue={editing.status ?? 'ACTIVE'} className={inputClass}>
                 <option value="ACTIVE">Đang bán (ACTIVE)</option>
                 <option value="OUT_OF_STOCK">Hết hàng (OUT_OF_STOCK)</option>
-                <option value="INACTIVE">Ẩn / Ngừng bán (INACTIVE)</option>
+                <option value="INACTIVE">Tạm ẩn (INACTIVE)</option>
+                <option value="DISCONTINUED">Ngừng bán (DISCONTINUED)</option>
               </select>
             </Field>
             <Field label="URL ảnh">

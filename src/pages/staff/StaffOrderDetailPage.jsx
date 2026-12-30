@@ -11,6 +11,7 @@ import {
   ORDER_STEPS,
   nextStatus,
   normalizeOrderStatus,
+  stepIndex,
   toApiOrderStatus,
 } from '../../utils/orderStatus'
 import { PAYMENT_METHOD_LABELS } from '../../utils/payment'
@@ -23,6 +24,7 @@ const PAYMENT_STATUS_LABELS = {
   PENDING: 'Chờ thanh toán',
   CHUA_THANH_TOAN: 'Chưa thanh toán',
   FAILED: 'Thanh toán lỗi',
+  REFUNDED: 'Đã hoàn tiền',
 }
 
 function addressText(address) {
@@ -111,7 +113,7 @@ export function StaffOrderDetailPage() {
     )
   }
 
-  const currentIndex = ORDER_STEPS.indexOf(status)
+  const currentIndex = stepIndex(status)
   const paymentMethod = PAYMENT_METHOD_LABELS[order.paymentMethod] ?? (order.paymentMethod || '—')
   const paymentStatus = PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus
 
@@ -211,7 +213,7 @@ export function StaffOrderDetailPage() {
           <div className="card space-y-2 p-5 text-sm">
             <h2 className="font-bold">Khách hàng & giao hàng</h2>
             <p className="font-medium text-ink">
-              {order.shippingAddress.receiverName ?? order.customerName ?? '—'}
+              {order.shippingAddress.recipientName ?? order.shippingAddress.receiverName ?? order.customerName ?? '—'}
             </p>
             {(order.shippingAddress.phone || order.customerPhone) && (
               <p className="text-text-muted">{order.shippingAddress.phone ?? order.customerPhone}</p>

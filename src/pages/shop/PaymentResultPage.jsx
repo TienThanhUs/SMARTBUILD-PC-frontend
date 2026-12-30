@@ -59,7 +59,7 @@ export function PaymentResultPage() {
   const orderLink = result.orderId ? `/orders/${result.orderId}` : '/orders'
   const details = (
     <dl className="specs max-w-md">
-      {local.txnRef && <div><dt>Mã giao dịch</dt><dd>#{local.txnRef}</dd></div>}
+      {local.txnRef && <div><dt>Mã giao dịch</dt><dd className="break-all">#{local.txnRef}</dd></div>}
       {local.amount > 0 && <div><dt>Số tiền</dt><dd>{formatDong(local.amount)}</dd></div>}
       <div><dt>Cách trả</dt><dd>VNPay</dd></div>
     </dl>

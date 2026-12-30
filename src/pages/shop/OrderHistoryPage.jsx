@@ -12,7 +12,7 @@ import { ORDER_STATUS_LABELS, ORDER_STEPS, normalizeOrderStatus } from '../../ut
 const STATUSES = ['ALL', ...ORDER_STEPS, 'CANCELLED']
 
 // Ảnh thùng máy ráp dần theo trạng thái đơn.
-const POSTERS = { PENDING: 'st0', ASSEMBLING: 'st1', DELIVERED: 'st2', CANCELLED: 'st0' }
+const POSTERS = { PENDING: 'st0', ASSEMBLING: 'st1', SHIPPING: 'st2', DELIVERED: 'st2', CANCELLED: 'st0' }
 
 const LABELS = { ALL: 'Tất cả', ...ORDER_STATUS_LABELS }
 
@@ -35,7 +35,7 @@ function normalizeOrder(raw) {
     status: normalizeOrderStatus(raw.status) ?? String(raw.status ?? '').toUpperCase(),
     createdAt: raw.createdAt ?? raw.orderDate ?? null,
     totalAmount: Number(
-      raw.finalAmount ?? raw.totalAmount ?? raw.total ?? 0
+      raw.finalPrice ?? raw.finalAmount ?? raw.totalAmount ?? raw.total ?? 0
     ),
   }
 }

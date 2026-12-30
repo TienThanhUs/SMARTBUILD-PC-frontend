@@ -66,6 +66,6 @@ src/
 
 Đã làm: đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu, trang chủ, sản phẩm, máy ráp sẵn và AI Builder (`/ai-builder`), tự ráp từng món (`/build`), giỏ hàng, sổ địa chỉ, thanh toán COD/VNPay (`/checkout`, `/checkout/result`), Staff Portal (`/staff/orders`, `/staff/orders/:id`, `/staff/inventory`).
 
-Thanh toán VNPay nhận cả hai kiểu backend: `POST /orders` trả sẵn `paymentUrl`, hoặc FE gọi thêm `POST /payments` để lấy link. Trạng thái đơn theo sheet API: Chờ xác nhận → Đang lắp ráp → Đã giao (FE đọc được cả mã tiếng Việt `CHO_XAC_NHAN`… lẫn tiếng Anh, xem `src/utils/orderStatus.js`).
+Thanh toán VNPay nhận cả hai kiểu backend: `POST /orders` trả sẵn `paymentUrl`, hoặc FE gọi thêm `POST /payments/vnpay/create` để lấy link. Kết quả được xác minh qua `GET /payments/vnpay-callback`. Trạng thái đơn theo sheet API: Chờ xác nhận → Đang lắp ráp → Đã giao (FE đọc được cả mã tiếng Việt `CHO_XAC_NHAN`… lẫn tiếng Anh, xem `src/utils/orderStatus.js`).
 
 Các route còn lại đã có sẵn (theo cột *URL liên quan* của file API) nhưng đang hiển thị trang tạm, liệt kê API mà màn hình đó sẽ gọi. Khi làm màn hình mới, tạo component trong `src/pages/...` rồi thay `todo(...)` tương ứng trong `src/router.jsx`.

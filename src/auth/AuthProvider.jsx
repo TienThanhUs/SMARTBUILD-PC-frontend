@@ -9,7 +9,7 @@ export function AuthProvider({ children }) {
     tokenStorage.getToken() ? tokenStorage.getUser() : null,
   )
 
-  // Khi F5: còn token thì gọi GET /auth/me để xác nhận phiên và làm mới thông tin user.
+  // Khi F5: còn token thì gọi GET /users/profile để xác nhận phiên và làm mới thông tin user.
   // Token hết hạn → interceptor 401 trong client.js tự xóa phiên và phát SESSION_EXPIRED_EVENT.
   // Lỗi mạng thì giữ user đang lưu để không đá người dùng ra khi backend tạm thời lỗi.
   const [restoring, setRestoring] = useState(() => Boolean(tokenStorage.getToken()))
