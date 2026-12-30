@@ -1,77 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { addressApi, formatAddress } from '../../api/addresses'
 import { orderApi } from '../../api/orders'
 import { paymentApi, rememberVnpayOrder } from '../../api/payments'
 import { AddressForm } from '../../components/AddressForm'
-import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { FormError } from '../../components/FormError'
-import { CheckIcon, ChevronLeftIcon } from '../../components/Icons'
+import { ItemPicture } from '../../components/ItemPicture'
 import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
+import { OrderStage } from '../../components/OrderStage'
 import { OrderSummary } from '../../components/OrderSummary'
 import { RetryPaymentButton } from './PaymentResultPage'
 import { useCart } from '../../context/CartContext'
-import { formatCurrencyVND } from '../../utils/format'
+import { usePartsCatalog } from '../../context/StudioContext'
+import { shortNameOf } from '../../utils/part'
 import { resolvePaymentUrl } from '../../utils/payment'
+import { formatDong } from '../../utils/pcBuild'
 
 const PAYMENT_OPTIONS = [
-  { value: 'COD', title: 'Thanh toán khi nhận hàng (COD)', text: 'Trả tiền mặt cho nhân viên giao hàng.' },
-  { value: 'VNPAY', title: 'Thanh toán qua VNPay', text: 'Thẻ ATM, Visa/Master, QR qua cổng VNPay.' },
+  { value: 'COD', title: 'Khi nhận hàng', text: 'Kiểm hàng rồi trả tiền cho nhân viên giao' },
+  { value: 'VNPAY', title: 'Qua VNPay', text: 'Thẻ ngân hàng hoặc quét mã QR' },
 ]
 
-const REDIRECT_DELAY_MS = 2500
-
-function OrderSuccess({ order, onView }) {
-  useEffect(() => {
-    const timer = setTimeout(onView, REDIRECT_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [onView])
-
+function OrderPlaced({ order }) {
+  const stageRef = useRef(null)
   return (
-    <div className="space-y-6">
-      <CheckoutSteps current={3} />
-      <section className="card mx-auto flex max-w-lg flex-col items-center gap-5 p-8 text-center motion-safe:animate-pop-in sm:p-10">
-        <span className="grid size-16 place-items-center rounded-full bg-success-bg text-success-text ring-8 ring-success-bg/50">
-          <CheckIcon className="size-8" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold">Đặt hàng thành công!</h1>
-          <p className="mt-2 text-sm text-text-muted">
-            Cảm ơn bạn đã mua sắm tại SmartBuild PC. Đơn hàng đang chờ xác nhận.
-          </p>
+    <section className="hall placed">
+      <div className="hall-text">
+        <h1>Đặt hàng thành công!</h1>
+        <p className="lead">
+          {order.code && <>Đơn #{order.code}. </>}Bạn trả {formatDong(order.total)} khi nhận hàng. Đơn đang chờ cửa hàng xác nhận.
+        </p>
+        <div className="actions">
+          <Link to={order.id ? `/orders/${order.id}` : '/orders'} className="btn">Theo dõi đơn</Link>
+          <Link to="/products" className="btn btn-line">Mua thêm</Link>
         </div>
-        <dl className="w-full space-y-2 rounded-xl bg-surface-muted p-4 text-sm">
-          {order.code && (
-            <div className="flex justify-between gap-3">
-              <dt className="text-text-muted">Mã đơn hàng</dt>
-              <dd className="font-semibold text-ink">#{order.code}</dd>
-            </div>
-          )}
-          <div className="flex justify-between gap-3">
-            <dt className="text-text-muted">Tổng thanh toán</dt>
-            <dd className="font-semibold text-brand-600">{formatCurrencyVND(order.total)}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-text-muted">Thanh toán</dt>
-            <dd className="font-medium text-ink">Khi nhận hàng (COD)</dd>
-          </div>
-        </dl>
-        <div className="flex w-full flex-col gap-3 sm:flex-row">
-          <button type="button" className="btn-primary flex-1" onClick={onView}>
-            Xem đơn hàng
-          </button>
-          <Link to="/products" className="btn-secondary flex-1">
-            Tiếp tục mua sắm
-          </Link>
-        </div>
-        <p className="text-xs text-text-muted" role="status">Đang chuyển tới chi tiết đơn hàng...</p>
-      </section>
-    </div>
+      </div>
+      <OrderStage
+        ref={stageRef}
+        productIds={order.productIds}
+        poster="st2"
+        alt="Máy vừa đặt"
+        onReady={() => stageRef.current?.play()}
+      />
+    </section>
   )
 }
 
 export function CheckoutPage() {
-  const navigate = useNavigate()
+  usePartsCatalog()
   const { cart, ready: cartReady, couponNotice, clearCart, refreshCart } = useCart()
 
   const [addresses, setAddresses] = useState([])
@@ -85,31 +61,43 @@ export function CheckoutPage() {
   const [unpaidOrder, setUnpaidOrder] = useState(null)
   const placingRef = useRef(false)
   const [placing, setPlacing] = useState(false)
-  const [placed, setPlaced] = useState(null) // { id, code, total } khi đặt hàng xong
+  const [placed, setPlaced] = useState(null) // { id, code, total, productIds } khi đặt hàng xong
   const [submitError, setSubmitError] = useState('')
   const errorRef = useRef(null)
   const idempotencyKeyRef = useRef(null)
 
-  const loadAddresses = useCallback(async (preferId) => {
-    try {
-      const list = await addressApi.list()
-      setAddresses(list)
-      setSelectedId((current) => {
-        if (preferId && list.some((a) => a.id === preferId)) return preferId
-        if (current && list.some((a) => a.id === current)) return current
-        return (list.find((a) => a.isDefault) ?? list[0])?.id ?? null
-      })
-      setAddingAddress(list.length === 0)
-      setAddressStatus('success')
-    } catch (err) {
-      setAddressError(err.message || 'Không tải được sổ địa chỉ.')
-      setAddressStatus('error')
-    }
+  const applyAddresses = useCallback((list, preferId) => {
+    setAddresses(list)
+    setSelectedId((current) => {
+      if (preferId && list.some((a) => a.id === preferId)) return preferId
+      if (current && list.some((a) => a.id === current)) return current
+      return (list.find((a) => a.isDefault) ?? list[0])?.id ?? null
+    })
+    setAddingAddress(list.length === 0)
+    setAddressStatus('success')
   }, [])
 
+  const applyAddressError = useCallback((err) => {
+    setAddressError(err.message || 'Không tải được sổ địa chỉ.')
+    setAddressStatus('error')
+  }, [])
+
+  const loadAddresses = useCallback(
+    (preferId) => addressApi.list().then((list) => applyAddresses(list, preferId), applyAddressError),
+    [applyAddresses, applyAddressError],
+  )
+
+  // Lần tải đầu: bỏ qua kết quả nếu người dùng rời trang trước khi API trả về.
   useEffect(() => {
-    loadAddresses()
-  }, [loadAddresses])
+    let ignore = false
+    addressApi.list().then(
+      (list) => !ignore && applyAddresses(list),
+      (err) => !ignore && applyAddressError(err),
+    )
+    return () => {
+      ignore = true
+    }
+  }, [applyAddresses, applyAddressError])
 
   const handleCreateAddress = async (values) => {
     const created = await addressApi.create(values)
@@ -183,20 +171,14 @@ export function CheckoutPage() {
       id: orderId,
       code: orderCode,
       total: Number(result?.finalPrice ?? result?.total ?? result?.finalAmount ?? cart.total),
+      productIds: cart.items.map((item) => item.itemId),
     })
     clearCart()
   }
 
-  const placedId = placed?.id
-  const viewOrder = useCallback(() => {
-    navigate(placedId ? `/orders/${placedId}` : '/orders', { replace: true })
-  }, [navigate, placedId])
+  if (placed) return <OrderPlaced order={placed} />
 
-  if (placed) {
-    return <OrderSuccess order={placed} onView={viewOrder} />
-  }
-
-  if (!placed && !unpaidOrder && cartReady && cart.items.length === 0) {
+  if (!unpaidOrder && cartReady && cart.items.length === 0) {
     return <Navigate to="/cart" replace />
   }
 
@@ -212,37 +194,20 @@ export function CheckoutPage() {
       : 'Đặt hàng'
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-0">
-      <Link to="/cart" className="btn-ghost -ml-3 inline-flex">
-        <ChevronLeftIcon className="size-4" />
-        <span>Quay lại giỏ hàng</span>
-      </Link>
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">Thanh toán</h1>
-        <CheckoutSteps current={2} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
-        <div className="space-y-6">
-          <section className="card p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-bold">Địa chỉ giao hàng</h2>
-              {addressStatus === 'success' && addresses.length > 0 && !addingAddress && (
-                <button type="button" className="btn-ghost" onClick={() => setAddingAddress(true)}>
-                  + Thêm địa chỉ mới
-                </button>
-              )}
-            </div>
-
-            {addressStatus === 'loading' && <div className="h-16 animate-pulse rounded-xl bg-surface-muted" />}
+    <>
+      <h1>Thanh toán</h1>
+      <div className="pay">
+        <div className="space-y-10">
+          <section>
+            <h2>Giao tới đâu?</h2>
+            {addressStatus === 'loading' && <div className="mt-4 h-20 animate-pulse rounded bg-surface-muted" />}
 
             {addressStatus === 'error' && (
-              <div className="space-y-3">
+              <div className="mt-4 space-y-3">
                 <FormError message={addressError} />
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn btn-line btn-small"
                   onClick={() => {
                     setAddressStatus('loading')
                     loadAddresses()
@@ -253,141 +218,114 @@ export function CheckoutPage() {
               </div>
             )}
 
-            {addressStatus === 'success' && (
-              <div className="space-y-3">
-                {addresses.length > 0 && (
-                  <fieldset className="space-y-3">
-                    <legend className="sr-only">Chọn địa chỉ giao hàng</legend>
-                    {addresses.map((address) => (
-                      <label
-                        key={address.id}
-                        className={`flex cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${
-                          selectedId === address.id
-                            ? 'border-brand-600 bg-brand-50'
-                            : 'border-border hover:border-border-strong'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="address"
-                          className="mt-1 size-4 accent-brand-600"
-                          checked={selectedId === address.id}
-                          onChange={() => setSelectedId(address.id)}
-                        />
-                        <span className="min-w-0">
-                          <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                            {address.receiverName}
-                            <span className="font-normal text-text-muted">· {address.phone}</span>
-                            {address.isDefault && <span className="badge-success">Mặc định</span>}
-                          </span>
-                          <span className="mt-1 block text-text-secondary">{formatAddress(address)}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
+            {addressStatus === 'success' && addresses.length > 0 && (
+              <fieldset className="mt-4">
+                <legend className="sr-only">Chọn địa chỉ giao hàng</legend>
+                <div className="choices">
+                  {addresses.map((address) => (
+                    <label key={address.id} className="choice">
+                      <input
+                        type="radio"
+                        name="address"
+                        checked={selectedId === address.id}
+                        onChange={() => setSelectedId(address.id)}
+                      />
+                      <span>
+                        <b>{address.receiverName}</b>
+                        <span className="block">{address.phone}</span>
+                        <span className="block">{formatAddress(address)}</span>
+                        {address.isDefault && <span className="good">Địa chỉ mặc định</span>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {!addingAddress && (
+                  <button type="button" className="link mt-2" onClick={() => setAddingAddress(true)}>Giao tới địa chỉ khác</button>
                 )}
+              </fieldset>
+            )}
 
-                {addingAddress && (
-                  <div className={addresses.length > 0 ? 'border-t border-border pt-4' : ''}>
-                    {addresses.length === 0 && (
-                      <p className="mb-4 text-sm text-text-muted">Bạn chưa có địa chỉ nào, hãy thêm một địa chỉ để giao hàng.</p>
-                    )}
-                    <AddressForm
-                      initial={{ isDefault: addresses.length === 0 }}
-                      submitLabel="Lưu và dùng địa chỉ này"
-                      onSubmit={handleCreateAddress}
-                      onCancel={addresses.length > 0 ? () => setAddingAddress(false) : undefined}
-                    />
-                  </div>
+            {addressStatus === 'success' && addingAddress && (
+              <div className="mt-5">
+                {addresses.length === 0 && (
+                  <p className="mb-4">Bạn chưa lưu địa chỉ nào. Điền một lần, lần sau chỉ cần chọn.</p>
                 )}
+                <AddressForm
+                  initial={{ isDefault: addresses.length === 0 }}
+                  submitLabel="Lưu và dùng địa chỉ này"
+                  onSubmit={handleCreateAddress}
+                  onCancel={addresses.length > 0 ? () => setAddingAddress(false) : undefined}
+                />
               </div>
             )}
           </section>
 
-          <section className="card p-5">
-            <h2 className="font-bold">Phương thức thanh toán</h2>
-            <fieldset className="mt-3 space-y-3">
+          <section>
+            <h2>Trả tiền thế nào?</h2>
+            <fieldset className="mt-4">
               <legend className="sr-only">Chọn phương thức thanh toán</legend>
-              {PAYMENT_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm transition ${
-                    paymentMethod === option.value
-                      ? 'border-brand-600 bg-brand-50'
-                      : 'border-border hover:border-border-strong'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="payment-method"
-                    className="size-4 accent-brand-600"
-                    checked={paymentMethod === option.value}
-                    disabled={placing}
-                    onChange={() => setPaymentMethod(option.value)}
-                  />
-                  <span>
-                    <span className="block font-semibold text-ink">{option.title}</span>
-                    <span className="block text-text-muted">{option.text}</span>
-                  </span>
-                </label>
-              ))}
+              <div className="choices">
+                {PAYMENT_OPTIONS.map((option) => (
+                  <label key={option.value} className="choice">
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      checked={paymentMethod === option.value}
+                      disabled={placing}
+                      onChange={() => setPaymentMethod(option.value)}
+                    />
+                    <span>
+                      <b>{option.title}</b>
+                      <span className="block">{option.text}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
+          </section>
 
-            <label htmlFor="order-note" className="label mt-5">Ghi chú (không bắt buộc)</label>
+          <div className="field">
+            <label htmlFor="order-note">Ghi chú cho cửa hàng (không bắt buộc)</label>
             <textarea
               id="order-note"
-              rows={3}
               maxLength={500}
-              className="input min-h-0"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Ví dụ: giao giờ hành chính"
             />
-          </section>
+          </div>
         </div>
 
-        <aside className="card space-y-5 p-5 lg:sticky lg:top-24">
-          <h2 className="font-bold">Đơn hàng</h2>
-          <ul className="max-h-72 space-y-3 overflow-y-auto text-sm">
+        <aside className="till" aria-label="Đơn của bạn">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2>Đơn của bạn</h2>
+            <Link to="/cart" className="link">Sửa giỏ hàng</Link>
+          </div>
+          <ul className="mini" tabIndex={0} aria-label="Các món trong đơn">
             {cart.items.map((item) => (
-              <li key={item.id} className="flex justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="line-clamp-2 text-ink">{item.name}</span>
-                  <span className="text-text-muted">x{item.quantity}</span>
-                </span>
-                <strong className="shrink-0">{formatCurrencyVND(item.subtotal)}</strong>
+              <li key={item.id}>
+                <ItemPicture productId={item.itemId} imageUrl={item.imageUrl} />
+                <span>{shortNameOf(item.name)}{item.quantity > 1 && ` × ${item.quantity}`}</span>
+                <span>{formatDong(item.subtotal)}</span>
               </li>
             ))}
           </ul>
 
           <OrderSummary cart={cart} />
+          {couponNotice && <p role="status" className="muted">{couponNotice}</p>}
 
-          {couponNotice && <p role="status" className="text-sm text-text-muted">{couponNotice}</p>}
-
-          <div ref={errorRef} className="space-y-2">
-            <FormError message={submitError} />
+          <div ref={errorRef} className="space-y-2 empty:hidden">
+            {submitError && <FormError message={submitError} />}
             {unpaidOrder && (
-              <p className="text-sm text-text-secondary">
+              <p>
                 Đơn #{unpaidOrder.code} đã được tạo nhưng chưa mở được VNPay.{' '}
-                <Link
-                  to={unpaidOrder.id ? `/orders/${unpaidOrder.id}` : '/orders'}
-                  className="font-semibold text-brand-600 hover:underline"
-                >
-                  Xem đơn hàng
-                </Link>
+                <Link to={unpaidOrder.id ? `/orders/${unpaidOrder.id}` : '/orders'} className="underline">Xem đơn hàng</Link>
               </p>
             )}
-            {unpaidOrder?.id && <RetryPaymentButton orderId={unpaidOrder.id} className="btn-primary w-full" />}
+            {unpaidOrder?.id && <RetryPaymentButton orderId={unpaidOrder.id} />}
           </div>
 
-          <button
-            type="button"
-            className="btn-primary hidden w-full lg:inline-flex"
-            disabled={!canPlace}
-            onClick={handlePlaceOrder}
-          >
-            {placeLabel}
-          </button>
+          <button type="button" className="btn desk-pay" disabled={!canPlace} onClick={handlePlaceOrder}>{placeLabel}</button>
         </aside>
       </div>
 
@@ -398,6 +336,6 @@ export function CheckoutPage() {
         onAction={handlePlaceOrder}
         disabled={!canPlace}
       />
-    </div>
+    </>
   )
 }

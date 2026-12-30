@@ -19,7 +19,7 @@ const ADMIN_ITEMS = [
 
 const linkClass = ({ isActive }) =>
   `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-brand-600 text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white'
+    isActive ? 'bg-brand-600 text-on-brand' : 'text-slate-200 hover:bg-white/10 hover:text-white'
   }`
 
 function SidebarGroup({ title, items }) {
@@ -44,7 +44,7 @@ export function DashboardLayout() {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="bg-ink md:w-64 md:shrink-0">
+      <aside className="bg-footer md:w-64 md:shrink-0">
         <div className="flex h-16 items-center px-4 text-white [&_a]:text-white">
           <Logo to={isAdmin ? '/admin/dashboard' : '/staff/orders'} />
         </div>

@@ -154,7 +154,7 @@ export function StaffOrderDetailPage() {
               <li key={step} className="flex flex-col items-center gap-2 text-center text-xs sm:text-sm">
                 <span
                   className={`grid size-9 place-items-center rounded-full border-2 font-semibold ${
-                    done ? 'border-brand-600 bg-brand-600 text-white' : 'border-border-strong text-text-muted'
+                    done ? 'border-brand-600 bg-brand-600 text-on-brand' : 'border-border-strong text-text-muted'
                   }`}
                 >
                   {currentIndex > index ? <CheckIcon className="size-4" /> : index + 1}

@@ -55,9 +55,16 @@ src/
 - Sau đăng nhập chuyển trang theo role: CUSTOMER → `/`, STAFF → `/staff/orders`, ADMIN → `/admin/dashboard`.
 - `RequireAuth roles={[...]}` chặn route theo role; sai role sẽ về `/403`.
 
+## Giao diện trang khách hàng và thùng máy 3D
+
+- Màu, font (Roboto) nằm trong `src/index.css`; bố cục trang khách nằm trong `src/styles/shop.css`, bọc trong `.sb` nên không ảnh hưởng trang nhân viên và quản trị. "Tắt đèn phòng" đặt `data-theme="dark"` trên `<html>`.
+- `src/utils/pcBuild.js`: quy tắc tương thích và chọn cấu hình theo ngân sách (có test trong `tests/pcBuild.test.js`).
+- `src/components/PcStage.jsx` hiện thùng máy, `src/three/PcScene.js` dựng cảnh three.js (tải sau, chỉ khi cần). Mô hình ở `public/models`, ảnh ở `public/pc`. Trình duyệt không có WebGL thì hiện ảnh tĩnh.
+- `src/context/StudioContext.jsx`: linh kiện, máy đang ráp, màu thùng, đèn phòng. Backend không chạy thì trang dùng dữ liệu mẫu, có thông báo và không cho mua.
+
 ## Trạng thái các trang
 
-Đã làm: đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu, trang chủ, sản phẩm, AI Builder, giỏ hàng, sổ địa chỉ, thanh toán COD/VNPay (`/checkout`, `/checkout/result`), Staff Portal (`/staff/orders`, `/staff/orders/:id`, `/staff/inventory`).
+Đã làm: đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu, trang chủ, sản phẩm, máy ráp sẵn và AI Builder (`/ai-builder`), tự ráp từng món (`/build`), giỏ hàng, sổ địa chỉ, thanh toán COD/VNPay (`/checkout`, `/checkout/result`), Staff Portal (`/staff/orders`, `/staff/orders/:id`, `/staff/inventory`).
 
 Thanh toán VNPay nhận cả hai kiểu backend: `POST /orders` trả sẵn `paymentUrl`, hoặc FE gọi thêm `POST /payments` để lấy link. Trạng thái đơn theo sheet API: Chờ xác nhận → Đang lắp ráp → Đã giao (FE đọc được cả mã tiếng Việt `CHO_XAC_NHAN`… lẫn tiếng Anh, xem `src/utils/orderStatus.js`).
 

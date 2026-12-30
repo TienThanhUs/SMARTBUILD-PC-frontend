@@ -1,15 +1,24 @@
 import { Outlet } from 'react-router'
 import { Logo } from '../components/Logo'
+import { PcStage } from '../components/PcStage'
+import { SAMPLE_BUILD } from '../data/sampleBuild'
+
+const STAGE_OPTIONS = { sway: true, fit: 0.98 }
 
 export function AuthLayout() {
   return (
-    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-surface-muted px-4 py-10">
-      <main className="w-full max-w-md">
-        <div className="mb-6 flex justify-center">
-          <Logo />
+    <div className="sb">
+      <header className="top">
+        <Logo />
+      </header>
+      <main className="gate">
+        <div className="gate-stage">
+          <PcStage build={SAMPLE_BUILD} alt="Thùng máy kính đã lên đèn" options={STAGE_OPTIONS} />
         </div>
-        <div className="card p-6 sm:p-8">
-          <Outlet />
+        <div className="gate-form">
+          <div>
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

@@ -41,10 +41,10 @@ export function LoginPage() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-ink">Đăng nhập</h1>
-        <p className="mt-1 text-sm text-text-muted">Chào mừng bạn quay lại SmartBuild PC.</p>
+        <h1>Đăng nhập</h1>
+        <p className="muted mt-1">Vào để xem giỏ hàng và đơn của bạn.</p>
       </div>
 
       <div>
@@ -65,7 +65,7 @@ export function LoginPage() {
       <div>
         <div className="flex items-center justify-between">
           <label htmlFor="password" className="label">Mật khẩu</label>
-          <Link to="/forgot-password" className="mb-1 text-xs font-medium text-brand-600 hover:underline">
+          <Link to="/forgot-password" className="link -my-3">
             Quên mật khẩu?
           </Link>
         </div>
@@ -83,13 +83,13 @@ export function LoginPage() {
       {/* Error state: vị trí ngay phía trên nút "Đăng nhập", mặc định ẩn khi không có lỗi */}
       {error && <FormError message={error} className="mt-2" />}
 
-      <button type="submit" className="btn-primary w-full" disabled={submitting}>
-        {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+      <button type="submit" className="btn w-full" disabled={submitting}>
+        {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
       </button>
 
-      <p className="text-center text-sm text-text-secondary">
+      <p className="flex flex-wrap items-center gap-x-2">
         Chưa có tài khoản?{' '}
-        <Link to="/register" className="font-medium text-brand-600 hover:underline">
+        <Link to="/register" className="link">
           Đăng ký
         </Link>
       </p>

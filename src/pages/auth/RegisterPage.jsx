@@ -79,10 +79,10 @@ export function RegisterPage() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-ink">Tạo tài khoản</h1>
-        <p className="mt-1 text-sm text-text-muted">Đăng ký để lưu cấu hình PC và đặt hàng dễ dàng.</p>
+        <h1>Tạo tài khoản</h1>
+        <p className="muted mt-1">Có tài khoản để đặt hàng và theo dõi máy đang ráp.</p>
       </div>
 
       {/* Họ và tên */}
@@ -134,8 +134,8 @@ export function RegisterPage() {
           value={form.phone}
           onChange={onChange}
         />
-        <p id="phone-hint" className="mt-1 text-xs text-text-muted">
-          Sử dụng định dạng số điện thoại Việt Nam (VD: 09xx, 08xx, 03xx...).
+        <p id="phone-hint" className="muted mt-1">
+          10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.
         </p>
       </div>
 
@@ -152,7 +152,7 @@ export function RegisterPage() {
           value={form.password}
           onChange={onChange}
         />
-        <p id="password-hint" className="mt-1 text-xs text-text-muted">Mật khẩu cần ít nhất 8 ký tự.</p>
+        <p id="password-hint" className="muted mt-1">Mật khẩu cần ít nhất 8 ký tự.</p>
       </div>
 
       {/* Nhập lại mật khẩu */}
@@ -172,13 +172,13 @@ export function RegisterPage() {
       {/* Error state: vị trí ngay phía trên nút "Đăng ký", mặc định ẩn khi không có lỗi */}
       {error && <FormError message={error} className="mt-2" />}
 
-      <button type="submit" className="btn-primary w-full" disabled={submitting}>
-        {submitting ? 'Đang đăng ký…' : 'Đăng ký'}
+      <button type="submit" className="btn w-full" disabled={submitting}>
+        {submitting ? 'Đang đăng ký...' : 'Đăng ký'}
       </button>
 
-      <p className="text-center text-sm text-text-secondary">
+      <p className="flex flex-wrap items-center gap-x-2">
         Đã có tài khoản?{' '}
-        <Link to="/login" className="font-medium text-brand-600 hover:underline">
+        <Link to="/login" className="link">
           Đăng nhập
         </Link>
       </p>

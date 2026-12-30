@@ -27,7 +27,7 @@ export function ConfirmDialog({
 
   const confirmClass =
     tone === 'danger'
-      ? 'inline-flex min-h-11 items-center justify-center rounded-xl bg-error-text px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 disabled:opacity-60'
+      ? 'inline-flex min-h-11 items-center justify-center rounded-control bg-error-text px-4 py-2.5 text-sm font-semibold text-surface transition hover:opacity-90 disabled:opacity-60'
       : 'btn-primary'
 
   return (
@@ -43,7 +43,7 @@ export function ConfirmDialog({
         // Bấm ra ngoài khung (vào nền mờ) thì đóng.
         if (event.target === ref.current && !busy) onCancel()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-card border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
     >
       <div className="space-y-4 p-6">
         <div className="flex gap-3">

@@ -1,38 +1,30 @@
-
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { catalogApi } from '../../api/catalog'
 import { FormError } from '../../components/FormError'
-import { Breadcrumb } from '../../components/Breadcrumb'
-import {
-  AlertCircleIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ShoppingCartIcon,
-} from '../../components/Icons'
-import { useCart } from '../../context/CartContext'
+import { PartPicture } from '../../components/PartPicture'
+import { PcStage } from '../../components/PcStage'
+import { ProductCard } from '../../components/ProductCard'
+import { usePartsCatalog } from '../../context/StudioContext'
+import { useToast } from '../../context/ToastContext'
+import { SAMPLE_BUILD } from '../../data/sampleBuild'
+import { useBuyParts } from '../../hooks/useBuyParts'
 import { normalizeProduct } from '../../types/store'
-import { formatCurrencyVND } from '../../utils/format'
+import { isDemoId, toPart } from '../../utils/part'
+import { SLOT_BY_KEY, conflictsOf, errorsOf, formatDong } from '../../utils/pcBuild'
+import { specRows } from '../../utils/specLabels'
 
-function formatSpecValue(value) {
-  if (value === null || value === undefined) return '—'
+// Món cần chọn cùng với món đang xem: xem CPU thì gợi ý mainboard, xem VGA thì gợi ý case...
+const MATE_OF = { CPU: 'MAINBOARD', MAINBOARD: 'CPU', RAM: 'MAINBOARD', GPU: 'CASE', CASE: 'GPU', PSU: 'GPU', COOLER: 'CPU' }
+const RATING_LABELS = ['Rất tệ', 'Chưa ổn', 'Tạm được', 'Hài lòng', 'Rất hài lòng']
 
-  if (typeof value === 'boolean') {
-    return value ? 'Có' : 'Không'
-  }
-
-  if (Array.isArray(value)) {
-    return value.map(formatSpecValue).join(', ')
-  }
-
-  if (typeof value === 'object') {
-    return Object.entries(value)
-      .map(([key, val]) => `${key}: ${formatSpecValue(val)}`)
-      .join(', ')
-  }
-
-  return String(value)
-}
+const soloOptions = (slot) => ({
+  solo: slot,
+  yaw: slot === 'CASE' ? 0.72 : 0.38,
+  pitch: slot === 'CPU' || slot === 'PSU' ? 0.62 : 0.26,
+  fit: 0.86,
+  spin: slot !== 'CASE',
+})
 
 function normalizeReviews(data) {
   const result = data?.data ?? data
@@ -47,7 +39,10 @@ function normalizeReviews(data) {
 
 export function ProductDetailPage() {
   const { id } = useParams()
-  const { addToCart } = useCart()
+  const { byId, build, picker, catalog } = usePartsCatalog()
+  const { buy, buying, error: buyError } = useBuyParts()
+  const toast = useToast()
+  const stageRef = useRef(null)
 
   const [status, setStatus] = useState('loading')
   const [detail, setDetail] = useState(null)
@@ -56,18 +51,36 @@ export function ProductDetailPage() {
   const [error, setError] = useState('')
   const [reviewsError, setReviewsError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
-  const [addingToCart, setAddingToCart] = useState(false)
-  const [toastMessage, setToastMessage] = useState('')
+  const [view, setView] = useState('solo')
 
-  useEffect(() => {
-    let active = true
-
+  // Đổi sản phẩm hoặc bấm "Thử lại" thì đưa trang về trạng thái đang tải ngay khi render,
+  // effect bên dưới chỉ lo gọi API.
+  const loadKey = `${id}:${reloadCount}`
+  const [prevLoadKey, setPrevLoadKey] = useState(loadKey)
+  if (prevLoadKey !== loadKey) {
+    setPrevLoadKey(loadKey)
     setStatus('loading')
+    setView('solo')
     setDetail(null)
     setError('')
     setReviews([])
     setReviewsStatus('loading')
     setReviewsError('')
+  }
+
+  // Món mẫu (backend chưa chạy) không có trên máy chủ, lấy thẳng từ danh sách linh kiện đã tải.
+  const demo = isDemoId(id)
+  if (demo && status === 'loading' && catalog.status === 'ready') {
+    const part = byId.get(id)
+    if (part) setDetail({ productInfo: normalizeProduct(part.product), specs: part.specs })
+    else setError('Không tìm thấy linh kiện này.')
+    setStatus(part ? 'success' : 'error')
+    setReviewsStatus('success')
+  }
+
+  useEffect(() => {
+    if (demo) return
+    let active = true
 
     async function loadProduct() {
       try {
@@ -128,46 +141,42 @@ export function ProductDetailPage() {
     return () => {
       active = false
     }
-  }, [id, reloadCount])
+  }, [id, demo, reloadCount])
 
   const handleRetry = useCallback(() => {
     setReloadCount((count) => count + 1)
   }, [])
 
   const handleAddToCart = async () => {
-    if (!canAddToCart || addingToCart) return
-
-    setAddingToCart(true)
-    setToastMessage('')
-
-    try {
-      await addToCart(info)
-      setToastMessage('Đã thêm sản phẩm vào giỏ hàng.')
-    } catch (err) {
-      setToastMessage(
-        err.data?.message ??
-        err.message ??
-        'Không thể thêm sản phẩm vào giỏ hàng.'
-      )
-    } finally {
-      setAddingToCart(false)
-    }
+    if (await buy([{ id: info.id }])) toast('Đã thêm sản phẩm vào giỏ hàng.')
   }
+
+  const info = detail?.productInfo
+  const specs = detail?.specs
+  const part = useMemo(() => {
+    if (!info) return null
+    const known = byId.get(String(info.id))
+    const found = toPart({ ...info, specs })
+    return found && { ...found, specs: { ...known?.specs, ...found.specs } }
+  }, [info, specs, byId])
+  // Món đang xem nằm trong máy đang ráp; máy còn thiếu món nào thì lấy máy minh họa cho đủ.
+  const stageBuild = useMemo(() => part && { ...SAMPLE_BUILD, ...build, [part.slot]: part }, [part, build])
+  const stageOptions = useMemo(() => part && soloOptions(part.slot), [part])
+  const mates = useMemo(() => {
+    const slot = MATE_OF[part?.slot]
+    if (!slot) return []
+    return picker.bySlot[slot].filter((mate) => !errorsOf({ [part.slot]: part, [slot]: mate }).length)
+  }, [part, picker])
 
   if (status === 'loading') {
     return (
-      <div className="space-y-6">
-        <div className="h-6 w-48 rounded bg-surface-muted animate-pulse" />
-
-        <div className="card p-6 sm:p-8 grid gap-8 md:grid-cols-2 animate-pulse">
-          <div className="aspect-square rounded-xl bg-surface-muted" />
-
-          <div className="space-y-4">
-            <div className="h-6 w-28 rounded bg-surface-muted" />
-            <div className="h-8 w-3/4 rounded bg-surface-muted" />
-            <div className="h-8 w-44 rounded bg-surface-muted" />
-            <div className="h-11 w-48 rounded-xl bg-surface-muted" />
-          </div>
+      <div className="item animate-pulse" aria-busy="true">
+        <div className="item-stage" />
+        <div className="item-info">
+          <p role="status">Đang tải linh kiện...</p>
+          <div className="h-7 w-3/4 rounded bg-surface-muted" />
+          <div className="h-8 w-44 rounded bg-surface-muted" />
+          <div className="h-12 w-56 rounded bg-surface-muted" />
         </div>
       </div>
     )
@@ -175,284 +184,133 @@ export function ProductDetailPage() {
 
   if (status === 'error') {
     return (
-      <div className="space-y-4">
-        <Link to="/products" className="btn-ghost -ml-3 inline-flex">
-          <ChevronLeftIcon className="size-4" />
-          <span>Quay lại danh sách linh kiện</span>
-        </Link>
-
-        <div className="card p-6 space-y-4">
-          <FormError message={error} />
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="btn-primary"
-            >
-              Thử lại
-            </button>
-
-            <Link to="/products" className="btn-secondary">
-              Về danh sách linh kiện
-            </Link>
-          </div>
+      <div className="wrap page">
+        <h1>Chưa mở được linh kiện này</h1>
+        <FormError message={error} className="my-5 max-w-xl" />
+        <div className="actions">
+          <button type="button" onClick={handleRetry} className="btn">Thử lại</button>
+          <Link to="/products" className="btn btn-line">Về danh sách linh kiện</Link>
         </div>
       </div>
     )
   }
 
-  const info = detail?.productInfo
-  const specs = detail?.specs ?? info?.specs ?? {}
+  const stockQuantity = Number(info.stockQuantity ?? 0)
+  const canAddToCart = !demo && info.status === 'ACTIVE' && stockQuantity > 0
+  const stockText = demo ? 'Món mẫu, chưa bán' : info.status === 'DISCONTINUED' ? 'Ngừng kinh doanh' : canAddToCart ? `Còn ${stockQuantity} sản phẩm` : 'Hết hàng'
+  const rows = specRows(part?.specs ?? specs)
+  const categoryName = SLOT_BY_KEY[part?.slot]?.long ?? info.categoryName ?? 'Linh kiện'
 
-  const specsEntries =
-    specs && typeof specs === 'object' && !Array.isArray(specs)
-      ? Object.entries(specs)
-      : []
+  const inBuild = part && build[part.slot]?.id === part.id
+  const comparable = part && Object.keys(build).some((slot) => slot !== part.slot)
+  const problems = comparable && !inBuild ? conflictsOf(part, build) : []
 
-  const stockQuantity = Number(info?.stockQuantity ?? 0)
-
-  const canAddToCart =
-    info?.status === 'ACTIVE' &&
-    Number.isFinite(stockQuantity) &&
-    stockQuantity > 0
-
-  const breadcrumbItems = [
-    { label: 'Trang chủ', to: '/' },
-    { label: 'Linh kiện', to: '/products' },
-    ...(info?.categoryCode
-      ? [
-          {
-            label: info.categoryName || info.categoryCode,
-            to: `/products?category=${encodeURIComponent(info.categoryCode)}`,
-          },
-        ]
-      : []),
-    { label: info?.name || 'Chi tiết sản phẩm' },
-  ]
+  const changeView = (next) => {
+    setView(next)
+    stageRef.current?.setSolo(part.slot, next === 'inside')
+  }
 
   return (
-    <div className="space-y-10">
-      <Breadcrumb items={breadcrumbItems} />
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-50 rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm font-medium text-brand-900 shadow-xl"
-        >
-          {toastMessage}
-        </div>
-      )}
-
-      <Link to="/products" className="btn-ghost -ml-3 inline-flex">
-        <ChevronLeftIcon className="size-4" />
-        <span>Quay lại danh sách linh kiện</span>
-      </Link>
-
-      <section className="card p-5 sm:p-8 grid gap-8 md:grid-cols-2">
-        <div className="min-w-0 aspect-square overflow-hidden rounded-xl bg-surface-muted p-6 flex items-center justify-center">
-          <img
-            src={
-              info?.imageUrl ||
-              'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
-            }
-            alt={info?.name || 'Hình ảnh linh kiện'}
-            className="size-full object-contain"
-            onError={(event) => {
-              event.currentTarget.onerror = null
-              event.currentTarget.src =
-                'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
-            }}
-          />
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-6">
-          <div className="space-y-3">
-            <span className="inline-block rounded-md bg-surface-muted px-2.5 py-1 text-xs font-semibold text-text-secondary">
-              {info?.categoryName || info?.categoryCode || 'Linh kiện'}
-            </span>
-
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-              {info?.name}
-            </h1>
-
-            {(info?.brand || info?.color) && (
-              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-text-muted">
-                {info?.brand && (
-                  <span>
-                    Thương hiệu:{' '}
-                    <strong className="font-semibold text-ink">
-                      {info.brand}
-                    </strong>
-                  </span>
-                )}
-
-                {info?.color && (
-                  <span>
-                    Màu sắc:{' '}
-                    <strong className="font-semibold text-ink">
-                      {info.color}
-                    </strong>
-                  </span>
-                )}
+    <>
+      <div className="item">
+        <div className="item-stage">
+          {part ? (
+            <>
+              <PcStage
+                key={part.id}
+                ref={stageRef}
+                build={stageBuild}
+                alt={`Hình minh họa ${categoryName.toLowerCase()}`}
+                poster={<PartPicture part={part} alt="" lazy={false} />}
+                options={stageOptions}
+              />
+              <div className="seg" role="group" aria-label="Cách xem">
+                <button type="button" aria-pressed={view === 'solo'} onClick={() => changeView('solo')}>Xem riêng</button>
+                <button type="button" aria-pressed={view === 'inside'} onClick={() => changeView('inside')}>Trong máy</button>
               </div>
-            )}
+            </>
+          ) : (
+            info.imageUrl && <img src={info.imageUrl} alt={info.name} className="size-full object-contain" />
+          )}
+        </div>
 
-            {info?.description && (
-              <p className="text-sm leading-relaxed text-text-secondary">
-                {info.description}
-              </p>
-            )}
+        <div className="item-info">
+          <Link
+            to={info.categoryCode ? `/products?category=${encodeURIComponent(info.categoryCode)}` : '/products'}
+            className="link"
+          >
+            {categoryName}
+          </Link>
+          <h1>{info.name}</h1>
+          <div>
+            <p className="price">{formatDong(info.price)}</p>
+            <p className={canAddToCart ? 'muted' : 'bad'}>{stockText}</p>
           </div>
+          {info.description && <p>{info.description}</p>}
 
-          <div className="space-y-4 border-t border-border pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">
-                {formatCurrencyVND(info?.price)}
-              </div>
+          {inBuild && <p className="good">Đang có trong máy bạn đang ráp</p>}
+          {comparable && !inBuild && !problems.length && <p className="good">Lắp được vào máy bạn đang ráp</p>}
+          {problems.length > 0 && (
+            <p className="bad">Không hợp máy đang ráp. {problems.map((problem) => problem.detail).join('. ')}.</p>
+          )}
 
-              {canAddToCart && (
-                <span className="badge-success">
-                  <CheckIcon className="size-3.5" />
-                  <span>Còn {stockQuantity} sản phẩm</span>
-                </span>
-              )}
-
-              {(info?.status === 'OUT_OF_STOCK' ||
-                (info?.status === 'ACTIVE' && stockQuantity <= 0)) && (
-                <span className="badge-error">
-                  <AlertCircleIcon className="size-3.5" />
-                  <span>Hết hàng</span>
-                </span>
-              )}
-
-              {info?.status === 'DISCONTINUED' && (
-                <span className="badge-error">
-                  <AlertCircleIcon className="size-3.5" />
-                  <span>Ngừng kinh doanh</span>
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={!canAddToCart || addingToCart}
-              title={
-                canAddToCart
-                  ? 'Thêm sản phẩm vào giỏ hàng'
-                  : 'Sản phẩm hiện không thể mua'
-              }
-              className={
-                canAddToCart
-                  ? 'btn-primary w-full sm:w-auto sm:min-w-52 disabled:opacity-50'
-                  : 'btn-coming-soon w-full sm:w-auto sm:min-w-52'
-              }
-            >
-              <ShoppingCartIcon className="size-4" />
-              <span>
-                {addingToCart
-                  ? 'Đang thêm...'
-                  : canAddToCart
-                    ? 'Thêm vào giỏ'
-                    : 'Không thể mua'}
-              </span>
+          <div className="actions">
+            <button type="button" className="btn" onClick={handleAddToCart} disabled={!canAddToCart || buying}>
+              {buying ? 'Đang thêm...' : canAddToCart ? 'Thêm vào giỏ' : 'Không thể mua'}
             </button>
+            {inBuild && <Link to="/build" className="btn btn-line">Xem máy đang ráp</Link>}
+            {part && !inBuild && canAddToCart && (
+              <Link to="/build" state={{ tryPart: part.id }} className="btn btn-line">Dùng cho máy đang ráp</Link>
+            )}
           </div>
-        </div>
-      </section>
+          <FormError message={buyError} />
 
-      <section className="card p-6 sm:p-8 space-y-4">
-        <h2 className="text-lg font-bold text-ink sm:text-xl">
-          Thông số kỹ thuật
-        </h2>
-
-        {specsEntries.length === 0 ? (
-          <p className="text-sm text-text-muted">
-            Chưa có thông số kỹ thuật chi tiết.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <caption className="sr-only">Thông số kỹ thuật chi tiết của sản phẩm</caption>
-              <tbody>
-                {specsEntries.map(([key, value]) => (
-                  <tr
-                    key={key}
-                    className="border-b border-border last:border-b-0"
-                  >
-                    <th scope="row" className="w-2/5 py-3 pr-4 font-medium text-text-muted">
-                      {key}
-                    </th>
-
-                    <td className="py-3 font-medium text-ink">
-                      {formatSpecValue(value)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="card p-6 sm:p-8 space-y-4">
-        <h2 className="text-lg font-bold text-ink sm:text-xl">
-          Đánh giá sản phẩm ({reviews.length})
-        </h2>
-
-        {reviewsStatus === 'loading' && (
-          <p className="text-sm text-text-muted">
-            Đang tải đánh giá...
-          </p>
-        )}
-
-        {reviewsStatus === 'error' && (
-          <FormError message={reviewsError} />
-        )}
-
-        {reviewsStatus === 'success' && reviews.length === 0 && (
-          <div className="rounded-xl border border-dashed border-border-strong bg-surface-muted/50 p-6 text-center text-sm text-text-muted">
-            Chưa có đánh giá nào cho sản phẩm này.
-          </div>
-        )}
-
-        {reviewsStatus === 'success' && reviews.length > 0 && (
-          <ul className="space-y-4">
-            {reviews.map((review, index) => (
-              <li
-                key={review.id ?? index}
-                className="border-b border-border pb-4 last:border-b-0 last:pb-0"
-              >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-ink">
-                    {review.userFullName ||
-                      review.user?.fullName ||
-                      'Khách hàng'}
-                  </span>
-
-                  <span
-                    className="font-medium text-warning-text"
-                    aria-label={`${review.rating} sao`}
-                  >
-                    {'★'.repeat(
-                      Math.max(
-                        0,
-                        Math.min(5, Number(review.rating) || 0)
-                      )
-                    )}
-                  </span>
+          <h2 className="sr-only">Thông số kỹ thuật</h2>
+          <dl className="specs">
+            {[...(info.brand ? [['Thương hiệu', info.brand]] : []), ...(info.color ? [['Màu sắc', info.color]] : []), ...rows].map(
+              ([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
                 </div>
+              ),
+            )}
+          </dl>
+          {rows.length === 0 && <p className="muted">Chưa có thông số chi tiết cho món này.</p>}
+        </div>
+      </div>
 
-                {review.comment && (
-                  <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">
-                    {review.comment}
-                  </p>
-                )}
-              </li>
-            ))}
+      <section className="wrap section">
+        <h2>Đánh giá{reviews.length > 0 && ` (${reviews.length})`}</h2>
+        {reviewsStatus === 'loading' && <p className="muted mt-3">Đang tải đánh giá...</p>}
+        {reviewsStatus === 'error' && <FormError message={reviewsError} className="mt-4 max-w-xl" />}
+        {reviewsStatus === 'success' && reviews.length === 0 && (
+          <p className="lead mt-3">Chưa có đánh giá. Bạn có thể đánh giá sau khi nhận hàng, ở trang đơn hàng.</p>
+        )}
+        {reviews.length > 0 && (
+          <ul className="reviews">
+            {reviews.map((review, index) => {
+              const rating = Math.max(0, Math.min(5, Math.round(Number(review.rating) || 0)))
+              return (
+                <li key={review.id ?? index}>
+                  <h3>{review.userFullName || review.user?.fullName || 'Khách hàng'}</h3>
+                  {rating > 0 && <p className="muted">{RATING_LABELS[rating - 1]}, {rating} trên 5 sao</p>}
+                  {review.comment && <p>{review.comment}</p>}
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
-    </div>
+
+      {mates.length > 0 && (
+        <section className="wrap pb-16">
+          <h2>{mates.length} {SLOT_BY_KEY[MATE_OF[part.slot]].name} lắp được với món này</h2>
+          <div className="mates" tabIndex={0} role="group" aria-label="Các món lắp được">
+            {mates.map((mate) => <ProductCard key={mate.id} product={mate.product} />)}
+          </div>
+        </section>
+      )}
+    </>
   )
 }

@@ -1,27 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { orderApi } from '../../api/orders'
-import { formatCurrencyVND } from '../../utils/format'
+import { FormError } from '../../components/FormError'
+import { OrderProgress } from '../../components/OrderProgress'
+import { OrderStage } from '../../components/OrderStage'
+import { artUrl } from '../../utils/partArt'
+import { formatDong } from '../../utils/pcBuild'
+import { ORDER_STATUS_LABELS, ORDER_STEPS, normalizeOrderStatus } from '../../utils/orderStatus'
 
-const STATUSES = [
-  'ALL',
-  'PENDING',
-  'CONFIRMED',
-  'PROCESSING',
-  'SHIPPING',
-  'DELIVERED',
-  'CANCELLED',
-]
+// Cùng bộ trạng thái với trang chi tiết đơn và Staff Portal (utils/orderStatus).
+const STATUSES = ['ALL', ...ORDER_STEPS, 'CANCELLED']
 
-const LABELS = {
-  ALL: 'Tất cả',
-  PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận',
-  PROCESSING: 'Đang xử lý',
-  SHIPPING: 'Đang giao',
-  DELIVERED: 'Đã giao',
-  CANCELLED: 'Đã hủy',
-}
+// Ảnh thùng máy ráp dần theo trạng thái đơn.
+const POSTERS = { PENDING: 'st0', ASSEMBLING: 'st1', DELIVERED: 'st2', CANCELLED: 'st0' }
+
+const LABELS = { ALL: 'Tất cả', ...ORDER_STATUS_LABELS }
 
 function extractOrders(data) {
   if (Array.isArray(data)) return data
@@ -39,10 +32,10 @@ function normalizeOrder(raw) {
   return {
     id,
     orderCode: raw.orderCode ?? raw.code ?? id,
-    status: String(raw.status ?? '').toUpperCase(),
+    status: normalizeOrderStatus(raw.status) ?? String(raw.status ?? '').toUpperCase(),
     createdAt: raw.createdAt ?? raw.orderDate ?? null,
     totalAmount: Number(
-      raw.totalAmount ?? raw.total ?? raw.finalAmount ?? 0
+      raw.finalAmount ?? raw.totalAmount ?? raw.total ?? 0
     ),
   }
 }
@@ -111,116 +104,70 @@ export function OrderHistoryPage() {
     setPage(0)
   }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Đơn hàng của tôi</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Theo dõi trạng thái và lịch sử mua hàng.
-        </p>
+  const hasNoOrders = !loading && !error && orders.length === 0 && status === 'ALL' && page === 0
+  if (hasNoOrders) {
+    return (
+      <div className="status-page">
+        <div>
+          <h1>Chưa có đơn hàng nào</h1>
+          <p className="lead">Khi bạn đặt máy, đơn sẽ hiện ở đây cùng tiến độ ráp máy.</p>
+          <div className="actions">
+            <Link to="/ai-builder" className="btn">Ráp máy</Link>
+            <Link to="/products" className="btn btn-line">Xem linh kiện</Link>
+          </div>
+        </div>
+        <OrderStage productIds={[]} startAt={0} poster="st0" alt="Thùng máy trống" />
       </div>
+    )
+  }
 
-      <div className="flex flex-wrap gap-2">
-        {STATUSES.map(s => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => handleStatusChange(s)}
-            className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition ${
-              status === s
-                ? 'bg-brand-600 text-white'
-                : 'border border-border bg-surface text-text-secondary hover:bg-surface-muted'
-            }`}
-          >
+  return (
+    <>
+      <h1>Đơn hàng</h1>
+      <div className="seg order-tabs" role="group" aria-label="Lọc theo trạng thái">
+        {STATUSES.map((s) => (
+          <button key={s} type="button" aria-pressed={status === s} onClick={() => handleStatusChange(s)}>
             {LABELS[s]}
           </button>
         ))}
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-error-border bg-error-bg p-3 text-sm text-error-text"
-        >
-          <p>{error}</p>
-          <button
-            onClick={() => setRetry(current => current + 1)}
-            className="mt-2 font-medium underline"
-          >
-            Thử tải lại
-          </button>
+        <div className="my-6 max-w-xl space-y-3">
+          <FormError message={error} />
+          <button type="button" className="btn btn-line btn-small" onClick={() => setRetry((current) => current + 1)}>Thử tải lại</button>
         </div>
       )}
 
       {loading ? (
-        <div className="card animate-pulse p-8">
-          Đang tải đơn hàng...
-        </div>
+        <p role="status" className="lead mt-8">Đang tải đơn hàng...</p>
       ) : orders.length > 0 ? (
-        <div className="space-y-3">
-          {orders.map(order => (
-            <Link
-              key={order.id}
-              to={`/orders/${order.id}`}
-              className="card flex flex-wrap items-center justify-between gap-4 p-5 transition hover:border-brand-300"
-            >
-              <div>
-                <p className="font-bold">
-                  Đơn hàng #{order.orderCode}
-                </p>
-
-                <p className="mt-1 text-sm text-text-muted">
-                  {order.createdAt
-                    ? new Date(order.createdAt).toLocaleString('vi-VN')
-                    : ''}
-                </p>
-
-                <p className="mt-1 text-sm">
-                  {LABELS[order.status] ?? order.status}
-                </p>
-              </div>
-
-              <div className="text-right">
-                <p className="font-bold text-brand-600">
-                  {formatCurrencyVND(order.totalAmount)}
-                </p>
-
-                <span className="text-sm text-brand-700">
-                  Xem chi tiết →
+        <ul className="order-list">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <Link to={`/orders/${order.id}`}>
+                <img src={artUrl(POSTERS[order.status] ?? 'st0')} alt="" />
+                <span>
+                  <span className="order-code">Đơn #{order.orderCode}</span>
+                  {order.createdAt && <span className="muted block">Đặt ngày {new Date(order.createdAt).toLocaleDateString('vi-VN')}</span>}
                 </span>
-              </div>
-            </Link>
+                {order.status === 'CANCELLED' ? <span className="muted">{LABELS.CANCELLED}</span> : <OrderProgress status={order.status} compact />}
+                <span className="price">{formatDong(order.totalAmount)}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        !error && (
-          <div className="card p-10 text-center text-text-muted">
-            Bạn chưa có đơn hàng nào ở trạng thái này.
-          </div>
-        )
+        !error && <p className="lead mt-8">Không có đơn nào ở trạng thái này.</p>
       )}
 
-      <div className="flex items-center justify-center gap-4">
-        <button
-          disabled={page <= 0 || loading}
-          onClick={() => setPage(current => current - 1)}
-          className="btn-ghost disabled:opacity-40"
-        >
-          Trước
-        </button>
-
-        <span className="text-sm">
-          Trang {page + 1}/{Math.max(1, totalPages)}
-        </span>
-
-        <button
-          disabled={page + 1 >= totalPages || loading}
-          onClick={() => setPage(current => current + 1)}
-          className="btn-ghost disabled:opacity-40"
-        >
-          Sau
-        </button>
-      </div>
-    </div>
+      {totalPages > 1 && (
+        <nav className="actions items-center" aria-label="Phân trang">
+          <button type="button" className="btn btn-line btn-small" disabled={page <= 0 || loading} onClick={() => setPage((current) => current - 1)}>Trang trước</button>
+          <span>Trang {page + 1} trên {totalPages}</span>
+          <button type="button" className="btn btn-line btn-small" disabled={page + 1 >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Trang sau</button>
+        </nav>
+      )}
+    </>
   )
 }

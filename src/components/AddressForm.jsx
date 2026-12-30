@@ -8,9 +8,9 @@ const PHONE_RE = /^(0|\+84)\d{9}$/
 const FIELDS = [
   { name: 'receiverName', label: 'Họ tên người nhận', autoComplete: 'name' },
   { name: 'phone', label: 'Số điện thoại', autoComplete: 'tel', type: 'tel' },
-  { name: 'province', label: 'Tỉnh / Thành phố', autoComplete: 'address-level1' },
-  { name: 'district', label: 'Quận / Huyện', autoComplete: 'address-level2', optional: true },
-  { name: 'ward', label: 'Phường / Xã', autoComplete: 'address-level3', optional: true },
+  { name: 'province', label: 'Tỉnh, thành phố', autoComplete: 'address-level1' },
+  { name: 'district', label: 'Quận, huyện', autoComplete: 'address-level2', optional: true },
+  { name: 'ward', label: 'Phường, xã', autoComplete: 'address-level3', optional: true },
   { name: 'street', label: 'Số nhà, tên đường', autoComplete: 'street-address', wide: true },
 ]
 
@@ -71,15 +71,15 @@ export function AddressForm({ initial, submitLabel = 'Lưu địa chỉ', onSubm
               aria-invalid={Boolean(errors[name])}
               onChange={(event) => setField(name, event.target.value)}
             />
-            {errors[name] && <p className="mt-1 text-xs text-error-text">{errors[name]}</p>}
+            {errors[name] && <p className="mt-1 text-sm text-error-text">{errors[name]}</p>}
           </div>
         ))}
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-text-secondary">
+      <label className="flex min-h-11 items-center gap-3">
         <input
           type="checkbox"
-          className="size-4 accent-brand-600"
+          className="size-5 accent-brand-600"
           checked={values.isDefault}
           onChange={(event) => setField('isDefault', event.target.checked)}
         />

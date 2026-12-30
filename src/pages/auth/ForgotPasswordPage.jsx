@@ -14,18 +14,18 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-ink">Quên mật khẩu</h1>
-        <p className="mt-1 text-sm text-text-muted">Nhập email, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.</p>
+        <h1>Quên mật khẩu</h1>
+        <p className="muted mt-1">Nhập email, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.</p>
       </div>
 
       {message ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <p className="rounded-lg border border-success-border bg-success-bg px-3 py-2.5 text-sm font-medium text-success-text">
             {message}
           </p>
-          <Link to="/login" className="btn-primary block w-full text-center">
+          <Link to="/login" className="btn w-full">
             Quay lại đăng nhập
           </Link>
         </div>
@@ -50,12 +50,12 @@ export function ForgotPasswordPage() {
 
           {error && <FormError message={error} className="mt-2" />}
 
-          <button type="submit" className="btn-primary w-full" disabled={submitting}>
-            {submitting ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}
+          <button type="submit" className="btn w-full" disabled={submitting}>
+            {submitting ? 'Đang gửi...' : 'Gửi liên kết đặt lại'}
           </button>
 
-          <p className="text-center text-sm">
-            <Link to="/login" className="font-medium text-brand-600 hover:underline">
+          <p>
+            <Link to="/login" className="link">
               Quay lại đăng nhập
             </Link>
           </p>

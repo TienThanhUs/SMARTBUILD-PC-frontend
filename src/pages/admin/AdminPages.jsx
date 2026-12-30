@@ -137,7 +137,7 @@ const inputClass =
 function Modal({ title, onClose, children }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -739,7 +739,7 @@ export function AdminCouponsPage() {
   async function toggle(item) {
     setActionError('')
     try {
-      await adminApi.updateCouponStatus(item.id, !Boolean(item.isActive))
+      await adminApi.updateCouponStatus(item.id, !item.isActive)
       refresh()
     } catch (err) {
       setActionError(messageOf(err))
@@ -881,7 +881,7 @@ export function AdminUsersPage() {
   async function toggleStatus(user) {
     setActionError('')
     try {
-      await adminApi.updateUserStatus(user.id ?? user.userId, !Boolean(user.isActive))
+      await adminApi.updateUserStatus(user.id ?? user.userId, !user.isActive)
       refresh()
     } catch (err) {
       setActionError(messageOf(err))
