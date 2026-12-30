@@ -1,92 +1,85 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { CheckoutSteps } from '../../components/CheckoutSteps'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FormError } from '../../components/FormError'
-import { ShoppingCartIcon, XIcon } from '../../components/Icons'
+import { ItemPicture } from '../../components/ItemPicture'
 import { MobileCheckoutBar } from '../../components/MobileCheckoutBar'
+import { OrderStage } from '../../components/OrderStage'
 import { OrderSummary } from '../../components/OrderSummary'
 import { useCart } from '../../context/CartContext'
-import { describeCoupon, formatCurrencyVND } from '../../utils/format'
-
-const FALLBACK_IMG =
-  'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80'
-
-function RemoveButton({ item, onRemove, className = '' }) {
-  return (
-    <button
-      type="button"
-      aria-label={`Xóa ${item.name} khỏi giỏ`}
-      onClick={() => onRemove(item)}
-      className={`size-10 shrink-0 place-items-center rounded-xl text-text-muted transition hover:bg-error-bg hover:text-error-text ${className}`}
-    >
-      <XIcon />
-    </button>
-  )
-}
+import { usePartsCatalog } from '../../context/StudioContext'
+import { describeCoupon } from '../../utils/format'
+import { shortNameOf } from '../../utils/part'
+import { SLOTS, checkBuild, formatDong } from '../../utils/pcBuild'
 
 function CartRow({ item, onQty, onRemove }) {
   const maxQty = Number.isFinite(item.stockQuantity) ? item.stockQuantity : undefined
+  const isProduct = item.itemType === 'PRODUCT'
+  const name = shortNameOf(item.name)
 
   return (
-    <li className="flex gap-3 py-4 sm:gap-4">
-      <img
-        src={item.imageUrl || FALLBACK_IMG}
-        alt={item.name}
-        className="size-16 shrink-0 rounded-xl bg-surface-muted object-contain p-2 sm:size-20"
-        onError={(event) => {
-          event.currentTarget.onerror = null
-          event.currentTarget.src = FALLBACK_IMG
-        }}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          <div className="min-w-0">
-            {item.itemType === 'PRODUCT' ? (
-              <Link to={`/products/${item.itemId}`} className="font-semibold text-ink hover:text-brand-700">
-                {item.name}
-              </Link>
-            ) : (
-              <p className="font-semibold text-ink">{item.name}</p>
-            )}
-            <p className="mt-0.5 text-sm text-text-muted">{formatCurrencyVND(item.unitPrice)}</p>
-          </div>
-          {/* Mobile: nút xóa nằm cạnh tên để hàng điều khiển bên dưới đủ chỗ */}
-          <RemoveButton item={item} onRemove={onRemove} className="-mr-2 -mt-2 grid sm:hidden" />
-        </div>
-
-        <div className="flex items-center justify-between gap-3 sm:justify-end sm:gap-4">
-          <div className="inline-flex shrink-0 items-center rounded-xl border border-border-strong">
-            <button
-              type="button"
-              aria-label="Giảm số lượng"
-              disabled={item.quantity <= 1}
-              onClick={() => onQty(item, item.quantity - 1)}
-              className="grid size-11 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
-            >
-              −
-            </button>
-            <span className="w-9 text-center text-sm font-semibold" aria-live="polite">
-              {item.quantity}
-            </span>
-            <button
-              type="button"
-              aria-label="Tăng số lượng"
-              disabled={maxQty !== undefined && item.quantity >= maxQty}
-              onClick={() => onQty(item, item.quantity + 1)}
-              className="grid size-11 place-items-center text-lg font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-40"
-            >
-              +
-            </button>
-          </div>
-
-          <strong className="whitespace-nowrap text-right sm:w-28">{formatCurrencyVND(item.subtotal)}</strong>
-
-          <RemoveButton item={item} onRemove={onRemove} className="hidden sm:grid" />
-        </div>
+    <li className="line">
+      <ItemPicture productId={item.itemId} imageUrl={item.imageUrl} />
+      <div className="line-name">
+        <h3>{isProduct ? <Link to={`/products/${item.itemId}`} title={item.name}>{name}</Link> : name}</h3>
+        {item.quantity > 1 && <p className="muted">{formatDong(item.unitPrice)} một món</p>}
+        <button type="button" className="link" aria-label={`Xóa ${name} khỏi giỏ`} onClick={() => onRemove(item)}>Xóa</button>
       </div>
+      <div className="qty">
+        <button
+          type="button"
+          aria-label={`Bớt một ${name}`}
+          disabled={item.quantity <= 1}
+          onClick={() => onQty(item, item.quantity - 1)}
+        >
+          −
+        </button>
+        <span aria-live="polite">{item.quantity}</span>
+        <button
+          type="button"
+          aria-label={`Thêm một ${name}`}
+          disabled={maxQty !== undefined && item.quantity >= maxQty}
+          onClick={() => onQty(item, item.quantity + 1)}
+        >
+          +
+        </button>
+      </div>
+      <span className="price">{formatDong(item.subtotal)}</span>
     </li>
+  )
+}
+
+// Các món trong giỏ có ráp chung được không, còn thiếu món nào để thành một máy.
+function CartCheck({ items }) {
+  const { byId, catalog } = usePartsCatalog()
+  if (catalog.status !== 'ready') return null
+  const build = {}
+  for (const item of items) {
+    const part = byId.get(String(item.itemId))
+    if (part) build[part.slot] ??= part
+  }
+  const results = checkBuild(build)
+  const problems = results.filter((result) => !result.ok)
+  const missing = SLOTS.filter((slot) => !build[slot.key])
+
+  return (
+    <>
+      {problems.map((problem) => <p key={problem.title} className="bad">{problem.detail}</p>)}
+      {problems.length === 0 && results.length > 0 && (
+        <p className="good">{missing.length ? 'Các món trong giỏ khớp nhau' : 'Đủ 8 món cho một máy, tất cả khớp nhau'}</p>
+      )}
+      {missing.length > 0 && missing.length < SLOTS.length && (
+        <p>
+          Để ráp thành máy còn thiếu:{' '}
+          {missing.map((slot, index) => (
+            <span key={slot.key}>
+              {index > 0 && ', '}
+              <Link to={`/products?category=${slot.key}`} className="underline">{slot.name}</Link>
+            </span>
+          ))}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -140,56 +133,54 @@ export function CartPage() {
 
   if (loading && cart.items.length === 0) {
     return (
-      <div className="card animate-pulse space-y-4 p-6">
-        <div className="h-6 w-40 rounded bg-surface-muted" />
-        <div className="h-20 rounded bg-surface-muted" />
-        <div className="h-20 rounded bg-surface-muted" />
-      </div>
+      <>
+        <h1>Giỏ hàng</h1>
+        <div className="pay animate-pulse" aria-busy="true">
+          <div className="space-y-4">
+            <p role="status" className="sr-only">Đang tải giỏ hàng...</p>
+            <div className="h-20 rounded bg-surface-muted" />
+            <div className="h-20 rounded bg-surface-muted" />
+          </div>
+          <div className="h-64 rounded bg-surface-muted" />
+        </div>
+      </>
     )
   }
 
   if (error && cart.items.length === 0) {
     return (
-      <div className="card space-y-4 p-6">
-        <FormError message={error} />
-        <button type="button" className="btn-primary" onClick={() => refreshCart().catch(() => {})}>
-          Thử lại
-        </button>
-      </div>
+      <>
+        <h1>Chưa mở được giỏ hàng</h1>
+        <FormError message={error} className="my-5 max-w-xl" />
+        <button type="button" className="btn" onClick={() => refreshCart().catch(() => {})}>Thử lại</button>
+      </>
     )
   }
 
   if (cart.items.length === 0) {
     return (
-      <div className="card flex flex-col items-center gap-4 p-10 text-center">
-        <span className="grid size-14 place-items-center rounded-full bg-brand-50 text-brand-600">
-          <ShoppingCartIcon className="size-7" />
-        </span>
+      <div className="status-page">
         <div>
-          <h1 className="text-xl font-bold">Giỏ hàng đang trống</h1>
-          <p className="mt-1 text-sm text-text-muted">Chọn linh kiện hoặc để AI dựng cấu hình giúp bạn.</p>
+          <h1>Giỏ hàng đang trống</h1>
+          <p className="lead">Bắt đầu từ một máy hoàn chỉnh rồi đổi món, hoặc chọn từng linh kiện.</p>
+          <div className="actions">
+            <Link to="/ai-builder" className="btn">Ráp máy</Link>
+            <Link to="/products" className="btn btn-line">Xem linh kiện</Link>
+          </div>
         </div>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link to="/products" className="btn-primary">Xem linh kiện</Link>
-          <Link to="/ai-builder" className="btn-secondary">AI Smart PC Builder</Link>
-        </div>
+        <OrderStage productIds={[]} startAt={0} poster="st0" alt="Thùng máy trống" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-6 pb-28 lg:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">
-          Giỏ hàng <span className="text-base font-medium text-text-muted">({cart.totalQuantity} sản phẩm)</span>
-        </h1>
-        <CheckoutSteps current={1} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
-        <section className="card p-5">
-          <FormError message={actionError} className="mb-2" />
-          <ul className="divide-y divide-border">
+    <>
+      <h1>Giỏ hàng</h1>
+      <div className="pay">
+        <div>
+          <h2 className="sr-only">Các món trong giỏ</h2>
+          <FormError message={actionError} className="mb-3" />
+          <ul>
             {cart.items.map((item) => (
               <CartRow
                 key={item.id}
@@ -199,72 +190,64 @@ export function CartPage() {
               />
             ))}
           </ul>
-        </section>
+        </div>
 
-        <aside className="card space-y-5 p-5 lg:sticky lg:top-24">
-          <div>
-            <h2 className="font-bold">Mã giảm giá</h2>
-            {cart.coupon?.code ? (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-success-border bg-success-bg px-3 py-2.5">
-                <div className="text-sm">
-                  <p className="font-semibold text-success-text">{cart.coupon.code}</p>
-                  {describeCoupon(cart.coupon) && (
-                    <p className="text-success-text/80">{describeCoupon(cart.coupon)}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  aria-label="Gỡ mã giảm giá"
-                  disabled={couponBusy}
-                  onClick={handleRemoveCoupon}
-                  className="grid size-11 place-items-center rounded-xl text-success-text hover:bg-surface disabled:opacity-50"
-                >
-                  <XIcon />
+        <aside className="till" aria-label="Tóm tắt giỏ hàng">
+          <h2>{cart.totalQuantity} món</h2>
+          <CartCheck items={cart.items} />
+
+          {cart.coupon?.code ? (
+            <div className="flex items-center justify-between gap-3">
+              <p>
+                <span className="good">Đã dùng mã {cart.coupon.code}</span>
+                {describeCoupon(cart.coupon) && <span className="muted block">{describeCoupon(cart.coupon)}</span>}
+              </p>
+              <button type="button" className="link" onClick={handleRemoveCoupon}>Gỡ mã</button>
+            </div>
+          ) : (
+            <form onSubmit={handleApply} className="field" noValidate>
+              <label htmlFor="coupon-code">Mã giảm giá</label>
+              <div className="flex gap-2">
+                <input
+                  id="coupon-code"
+                  className="min-w-0 flex-1 uppercase"
+                  autoComplete="off"
+                  value={code}
+                  aria-invalid={Boolean(couponError)}
+                  onChange={(event) => {
+                    setCode(event.target.value)
+                    setCouponError('')
+                  }}
+                />
+                <button type="submit" className="btn btn-line" disabled={couponBusy}>
+                  {couponBusy ? 'Đang xem...' : 'Áp dụng'}
                 </button>
               </div>
-            ) : (
-              <form onSubmit={handleApply} className="mt-3 flex gap-2">
-                <input
-                  className="input min-w-0 uppercase"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  placeholder="Nhập mã"
-                  aria-label="Mã giảm giá"
-                />
-                <button type="submit" className="btn-secondary shrink-0" disabled={couponBusy}>
-                  {couponBusy ? 'Đang áp...' : 'Áp dụng'}
-                </button>
-              </form>
-            )}
-            <FormError message={couponError} className="mt-2" />
-            {couponNotice && !couponError && (
-              <p role="status" className="mt-2 text-sm text-text-muted">{couponNotice}</p>
-            )}
-          </div>
+              <FormError message={couponError} className="mt-2" />
+            </form>
+          )}
+          {couponNotice && !couponError && <p role="status" className="muted">{couponNotice}</p>}
 
           <OrderSummary cart={cart} />
-
-          <button type="button" className="btn-primary hidden w-full lg:inline-flex" onClick={() => navigate('/checkout')}>
-            Tiến hành đặt hàng
-          </button>
+          <button type="button" className="btn desk-pay" onClick={() => navigate('/checkout')}>Thanh toán</button>
         </aside>
       </div>
 
       <MobileCheckoutBar
         total={cart.total}
         discount={cart.discountAmount}
-        actionLabel="Đặt hàng"
+        actionLabel="Thanh toán"
         onAction={() => navigate('/checkout')}
       />
 
       <ConfirmDialog
         open={Boolean(pendingRemove)}
-        title="Xóa sản phẩm khỏi giỏ?"
-        message={pendingRemove ? `"${pendingRemove.name}" sẽ bị xóa khỏi giỏ hàng.` : ''}
+        title="Xóa món này khỏi giỏ?"
+        message={pendingRemove ? `${pendingRemove.name} sẽ được bỏ khỏi giỏ hàng.` : ''}
         confirmLabel="Xóa"
         onConfirm={confirmRemove}
         onCancel={() => setPendingRemove(null)}
       />
-    </div>
+    </>
   )
 }

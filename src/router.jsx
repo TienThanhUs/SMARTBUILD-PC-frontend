@@ -3,22 +3,16 @@ import { RequireAuth } from './auth/RequireAuth'
 import { ROLES } from './auth/roles'
 import { AuthLayout } from './layouts/AuthLayout'
 import { DashboardLayout } from './layouts/DashboardLayout'
-import { MainLayout } from './layouts/MainLayout'
+import { MainLayout, PageLayout } from './layouts/MainLayout'
 import { StatusPage } from './pages/StatusPage'
 import { AddressBookPage } from './pages/account/AddressBookPage'
-import {
-  AdminCategoriesPage,
-  AdminCouponsPage,
-  AdminDashboardPage,
-  AdminProductsPage,
-  AdminUsersPage,
-} from './pages/admin/AdminPages'
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProfilePage } from './pages/auth/ProfilePage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { AiBuilderPage } from './pages/shop/AiBuilderPage'
+import { CustomBuildPage } from './pages/shop/CustomBuildPage'
 import { CartPage } from './pages/shop/CartPage'
 import { CheckoutPage } from './pages/shop/CheckoutPage'
 import { HomePage } from './pages/shop/HomePage'
@@ -27,9 +21,10 @@ import { OrderHistoryPage } from './pages/shop/OrderHistoryPage'
 import { PaymentResultPage } from './pages/shop/PaymentResultPage'
 import { ProductDetailPage } from './pages/shop/ProductDetailPage'
 import { ProductsPage } from './pages/shop/ProductsPage'
-import { InventoryPage } from './pages/staff/InventoryPage'
-import { StaffOrderDetailPage } from './pages/staff/StaffOrderDetailPage'
-import { StaffOrdersPage } from './pages/staff/StaffOrdersPage'
+
+// Trang Staff/Admin chỉ nhân viên dùng: tách thành chunk riêng, khách hàng không phải tải.
+const lazyPage = (load, name) => () => load().then((module) => ({ Component: module[name] }))
+const adminPages = () => import('./pages/admin/AdminPages')
 
 const { CUSTOMER, STAFF, ADMIN } = ROLES
 
@@ -50,20 +45,30 @@ export const router = createBrowserRouter([
       { path: '/products', element: <ProductsPage /> },
       { path: '/products/:id', element: <ProductDetailPage /> },
       { path: '/ai-builder', element: <AiBuilderPage /> },
-      { path: '/checkout/result', element: <PaymentResultPage /> },
-
-      {
-        element: <RequireAuth />,
-        children: [{ path: '/profile', element: <ProfilePage /> }],
-      },
+      { path: '/build', element: <CustomBuildPage /> },
       {
         element: <RequireAuth roles={[CUSTOMER]} />,
+        children: [{ path: '/orders/:id', element: <OrderDetailPage /> }],
+      },
+
+      // Trang nội dung thường, có lề hai bên.
+      {
+        element: <PageLayout />,
         children: [
-          { path: '/cart', element: <CartPage /> },
-          { path: '/checkout', element: <CheckoutPage /> },
-          { path: '/orders', element: <OrderHistoryPage /> },
-          { path: '/orders/:id', element: <OrderDetailPage /> },
-          { path: '/account/addresses', element: <AddressBookPage /> },
+          { path: '/checkout/result', element: <PaymentResultPage /> },
+          {
+            element: <RequireAuth />,
+            children: [{ path: '/profile', element: <ProfilePage /> }],
+          },
+          {
+            element: <RequireAuth roles={[CUSTOMER]} />,
+            children: [
+              { path: '/cart', element: <CartPage /> },
+              { path: '/checkout', element: <CheckoutPage /> },
+              { path: '/orders', element: <OrderHistoryPage /> },
+              { path: '/account/addresses', element: <AddressBookPage /> },
+            ],
+          },
         ],
       },
 
@@ -91,22 +96,23 @@ export const router = createBrowserRouter([
   },
   {
     element: <RequireAuth roles={[STAFF, ADMIN]} />,
+    hydrateFallbackElement: <p className="p-6 text-sm text-text-muted">Đang tải...</p>,
     children: [
       {
         element: <DashboardLayout />,
         children: [
-          { path: '/staff/orders', element: <StaffOrdersPage /> },
-          { path: '/staff/orders/:id', element: <StaffOrderDetailPage /> },
-          { path: '/staff/inventory', element: <InventoryPage /> },
+          { path: '/staff/orders', lazy: lazyPage(() => import('./pages/staff/StaffOrdersPage'), 'StaffOrdersPage') },
+          { path: '/staff/orders/:id', lazy: lazyPage(() => import('./pages/staff/StaffOrderDetailPage'), 'StaffOrderDetailPage') },
+          { path: '/staff/inventory', lazy: lazyPage(() => import('./pages/staff/InventoryPage'), 'InventoryPage') },
 
           {
             element: <RequireAuth roles={[ADMIN]} />,
             children: [
-              { path: '/admin/dashboard', element: <AdminDashboardPage /> },
-              { path: '/admin/categories', element: <AdminCategoriesPage /> },
-              { path: '/admin/products', element: <AdminProductsPage /> },
-              { path: '/admin/coupons', element: <AdminCouponsPage /> },
-              { path: '/admin/users', element: <AdminUsersPage /> },
+              { path: '/admin/dashboard', lazy: lazyPage(adminPages, 'AdminDashboardPage') },
+              { path: '/admin/categories', lazy: lazyPage(adminPages, 'AdminCategoriesPage') },
+              { path: '/admin/products', lazy: lazyPage(adminPages, 'AdminProductsPage') },
+              { path: '/admin/coupons', lazy: lazyPage(adminPages, 'AdminCouponsPage') },
+              { path: '/admin/users', lazy: lazyPage(adminPages, 'AdminUsersPage') },
             ],
           },
         ],

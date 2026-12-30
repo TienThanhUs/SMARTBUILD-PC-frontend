@@ -1,12 +1,20 @@
 
 import { apiClient } from './client'
-import { unwrapPage } from '../types/store'
 import { vnpayReturnUrl } from './payments'
 
 export const orderApi = {
   async getMyOrders(params = {}) {
     const response = await apiClient.get('/orders/my', { params })
-    return unwrapPage(response.data)
+    // Giữ nguyên dữ liệu đơn: unwrapPage chuẩn hóa từng dòng như sản phẩm
+    // (ghi đè status/price...) nên làm mất trạng thái đơn hàng.
+    const body = response.data?.data ?? response.data
+    if (Array.isArray(body)) return { items: body, totalPages: 1, totalElements: body.length }
+    const items = body?.items ?? body?.content ?? body?.orders ?? []
+    return {
+      items: Array.isArray(items) ? items : [],
+      totalPages: Number(body?.totalPages ?? 1) || 1,
+      totalElements: Number(body?.totalElements ?? items.length ?? 0),
+    }
   },
 
   async getOrder(id) {

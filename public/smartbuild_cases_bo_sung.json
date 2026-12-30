@@ -1,0 +1,34 @@
+[
+  {
+    "id": 61,
+    "category": "Case",
+    "name": "Vỏ Case Montech XR White (Kèm 3 fan ARGB)",
+    "price": 1390000,
+    "image_url": "/pc/case_xrw.webp",
+    "specs": {
+      "formFactor": "ATX Mid Tower",
+      "supportedMotherboards": ["ATX", "Micro-ATX", "Mini-ITX"],
+      "maxGpuLengthMm": 420,
+      "maxCpuCoolerHeightMm": 175,
+      "radiatorSupportTop": "360mm",
+      "sidePanel": "Kính cường lực Panoramic",
+      "includedFans": 3
+    }
+  },
+  {
+    "id": 62,
+    "category": "Case",
+    "name": "Vỏ Case HYTE Y70 Snow White",
+    "price": 6290000,
+    "image_url": "/pc/case_y70.webp",
+    "specs": {
+      "formFactor": "ATX Dual-Chamber Mid Tower",
+      "supportedMotherboards": ["E-ATX", "ATX", "Micro-ATX", "Mini-ITX"],
+      "maxGpuLengthMm": 422,
+      "maxCpuCoolerHeightMm": 180,
+      "radiatorSupportTop": "360mm",
+      "sidePanel": "Kính cường lực ba mặt",
+      "includedFans": 0
+    }
+  }
+]

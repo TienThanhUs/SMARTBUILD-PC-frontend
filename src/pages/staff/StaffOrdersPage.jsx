@@ -6,7 +6,7 @@ import { OrderStatusBadge } from '../../components/OrderStatusBadge'
 import { Pagination } from '../../components/Pagination'
 import { SearchIcon } from '../../components/Icons'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { formatCurrencyVND, formatDateTime } from '../../utils/format'
+import { dayEndIso, dayStartIso, formatCurrencyVND, formatDateTime } from '../../utils/format'
 import { ORDER_STATUS_LABELS, ORDER_STEPS, toApiOrderStatus } from '../../utils/orderStatus'
 import { PAYMENT_METHOD_LABELS } from '../../utils/payment'
 
@@ -56,8 +56,8 @@ export function StaffOrdersPage() {
         // Sheet API dùng mã tiếng Việt (CHO_XAC_NHAN...).
         status: status ? toApiOrderStatus(status, 'CHO_XAC_NHAN') : undefined,
         keyword,
-        from,
-        to,
+        from: dayStartIso(from),
+        to: dayEndIso(to),
       })
       .then((data) => active && setResult({ key, data, error: '' }))
       .catch((err) => active && setResult({ key, data: null, error: err.message || 'Không tải được danh sách đơn hàng.' }))
@@ -83,9 +83,9 @@ export function StaffOrdersPage() {
             type="button"
             role="tab"
             aria-selected={status === tab.value}
-            className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`min-h-11 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
               status === tab.value
-                ? 'border-brand-600 bg-brand-600 text-white'
+                ? 'border-brand-600 bg-brand-600 text-on-brand'
                 : 'border-border bg-surface text-text-secondary hover:border-border-strong'
             }`}
             onClick={() => updateParams({ status: tab.value })}

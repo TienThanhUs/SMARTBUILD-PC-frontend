@@ -1,43 +1,46 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/roboto';
+@import './styles/shop.css';
 
 @theme {
-  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, sans-serif;
 
-  /* 60% Nền trung tính sáng */
-  --color-bg: #f8fafc;
-
-  /* 30% Bề mặt & Viền */
+  /* Nền và bề mặt */
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-surface-muted: #f4f4f4;
+  --color-border: #e0e0e0;
+  --color-border-strong: #8d8d8d;
+  --color-foam: #b9cdf5; /* nền xanh nhạt phía sau thùng máy */
+  --color-footer: #161616;
 
-  /* Chữ (đảm bảo tương phản >= 4.5:1 trên nền sáng) */
-  --color-ink: #0f172a;
-  --color-text-secondary: #334155;
-  --color-text-muted: #475569;
+  /* Chữ (tương phản >= 4.5:1 trên nền trắng) */
+  --color-ink: #161616;
+  --color-text-secondary: #393939;
+  --color-text-muted: #525252;
 
-  /* 10% Màu nhấn thương hiệu */
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-500: #2f7cf6;
-  --color-brand-600: #1d63e0;
-  --color-brand-700: #1a4fb5;
+  /* Xanh đậm chỉ dành cho nút và liên kết */
+  --color-brand-50: #edf5ff;
+  --color-brand-100: #d0e2ff;
+  --color-brand-500: #4589ff;
+  --color-brand-600: #0f62fe;
+  --color-brand-700: #0043ce;
+  --color-on-brand: #ffffff;
 
   /* Ngữ nghĩa trạng thái */
-  --color-success-bg: #f0fdf4;
-  --color-success-border: #bbf7d0;
-  --color-success-text: #15803d;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-text: #b45309;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-error-text: #b91c1c;
+  --color-success-bg: #defbe6;
+  --color-success-border: #6fdc8c;
+  --color-success-text: #0e6027;
+  --color-warning-bg: #fcf4d6;
+  --color-warning-border: #f1c21b;
+  --color-warning-text: #684e00;
+  --color-error-bg: #fff1f1;
+  --color-error-border: #ffb3b8;
+  --color-error-text: #ba1b23;
 
   /* Khoảng cách & Bo góc dùng chung */
-  --radius-card: 1rem;
-  --radius-control: 0.75rem;
+  --radius-card: 0.5rem;
+  --radius-control: 0.3125rem;
 
   /* Chuyển động ngắn cho phản hồi thao tác (tắt khi người dùng chọn giảm chuyển động) */
   --animate-bump: bump 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -54,9 +57,50 @@
   }
 }
 
+/* "Tắt đèn phòng": StudioContext đặt data-theme="dark" trên <html>, mọi lớp màu tự đổi theo. */
+:root {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #161616;
+  --color-surface: #161616;
+  --color-surface-muted: #262626;
+  --color-border: #393939;
+  --color-border-strong: #8d8d8d;
+  --color-foam: #001141;
+  --color-footer: #000000;
+  --color-ink: #f4f4f4;
+  --color-text-secondary: #e0e0e0;
+  --color-text-muted: #c6c6c6;
+  --color-brand-50: #001d6c;
+  --color-brand-100: #002d9c;
+  --color-brand-500: #4589ff;
+  --color-brand-600: #78a9ff;
+  --color-brand-700: #a6c8ff;
+  --color-on-brand: #001141;
+  --color-success-bg: #022d0d;
+  --color-success-border: #198038;
+  --color-success-text: #42be65;
+  --color-warning-bg: #302400;
+  --color-warning-border: #8e6a00;
+  --color-warning-text: #f1c21b;
+  --color-error-bg: #2d0709;
+  --color-error-border: #a2191f;
+  --color-error-text: #ff8389;
+}
+
 @layer base {
   body {
-    @apply bg-bg text-ink antialiased leading-relaxed;
+    @apply bg-bg text-ink antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  button,
+  summary {
+    cursor: pointer;
   }
 
   a:focus-visible,
@@ -89,33 +133,33 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-600 px-5 py-2.5 text-sm font-medium text-on-brand transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-border-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-ghost {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3.5 py-2.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted;
   }
   .btn-coming-soon {
-    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-muted px-3.5 py-2 text-xs font-medium text-text-muted cursor-not-allowed;
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-border bg-surface-muted px-3.5 py-2 text-xs font-medium text-text-muted cursor-not-allowed;
   }
   .input {
-    @apply min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-text-muted/75 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+    @apply min-h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-text-muted/75 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
   }
   .label {
-    @apply mb-1.5 block text-sm font-medium text-text-secondary;
+    @apply mb-1.5 block text-sm font-medium text-ink;
   }
   .card {
-    @apply rounded-2xl border border-border bg-surface shadow-xs;
+    @apply rounded-card border border-border bg-surface;
   }
   .badge-success {
-    @apply inline-flex items-center gap-1 rounded-full border border-success-border bg-success-bg px-2.5 py-0.5 text-xs font-medium text-success-text;
+    @apply inline-flex items-center gap-1 rounded border border-success-border bg-success-bg px-2.5 py-0.5 text-xs font-medium text-success-text;
   }
   .badge-warning {
-    @apply inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-bg px-2.5 py-0.5 text-xs font-medium text-warning-text;
+    @apply inline-flex items-center gap-1 rounded border border-warning-border bg-warning-bg px-2.5 py-0.5 text-xs font-medium text-warning-text;
   }
   .badge-error {
-    @apply inline-flex items-center gap-1 rounded-full border border-error-border bg-error-bg px-2.5 py-0.5 text-xs font-medium text-error-text;
+    @apply inline-flex items-center gap-1 rounded border border-error-border bg-error-bg px-2.5 py-0.5 text-xs font-medium text-error-text;
   }
 }

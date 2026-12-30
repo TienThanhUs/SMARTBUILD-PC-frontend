@@ -78,7 +78,7 @@ export function AdjustStockDialog({ item, onClose, onSave }) {
                 type="button"
                 role="radio"
                 aria-checked={mode === option.value}
-                className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
                   mode === option.value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-border text-text-secondary'
                 }`}
                 onClick={() => setMode(option.value)}

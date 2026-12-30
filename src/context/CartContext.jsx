@@ -61,6 +61,9 @@ export function CartProvider({ children }) {
     setCouponOwner(ownerKey)
     setCouponState(readStoredCoupon(ownerKey))
     setCouponNotice('')
+    // Không để giỏ của tài khoản cũ hiện ra trong lúc chờ tải giỏ của tài khoản mới (hoặc khi đăng xuất).
+    setServerCart(EMPTY_CART)
+    setError('')
   }
 
   const refreshCart = useCallback(async () => {
@@ -83,9 +86,30 @@ export function CartProvider({ children }) {
     }
   }, [isCustomer, ownerKey])
 
+  // Tải giỏ lần đầu và mỗi khi đổi tài khoản. Trạng thái "đang tải" lấy từ `ready`,
+  // nên effect không cần setLoading(true) đồng bộ.
   useEffect(() => {
-    refreshCart().catch(() => {})
-  }, [refreshCart])
+    if (!isCustomer) return
+    let ignore = false
+    cartApi
+      .getCart()
+      .then(
+        (data) => {
+          if (ignore) return
+          setServerCart(normalizeCart(data))
+          setError('')
+        },
+        (err) => {
+          if (!ignore) setError(err.message || 'Không tải được giỏ hàng.')
+        },
+      )
+      .finally(() => {
+        if (!ignore) setLoadedFor(ownerKey)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [isCustomer, ownerKey])
 
   // Các API giỏ trả "giỏ sau khi thay đổi"; nếu không có items thì tải lại.
   const applyResult = useCallback(
@@ -101,13 +125,14 @@ export function CartProvider({ children }) {
   // Tiền hàng đổi thì kiểm tra lại mã (min_order_value, lượt dùng...); không còn hợp lệ thì gỡ.
   const validatedFor = useRef(null)
   const subtotal = serverCart.subtotal
-  const couponCode = coupon?.code
+  // Giỏ trống thì gỡ mã ngay khi render (không cần chờ effect).
+  if (ready && coupon && subtotal <= 0) {
+    setCouponState(null)
+    storeCoupon(ownerKey, null)
+  }
+  const couponCode = subtotal > 0 ? coupon?.code : undefined
   useEffect(() => {
     if (!ready || !couponCode) return
-    if (subtotal <= 0) {
-      setCoupon(null)
-      return
-    }
     const key = `${couponCode}:${subtotal}`
     if (validatedFor.current === key) return
     validatedFor.current = key

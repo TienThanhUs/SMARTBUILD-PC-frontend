@@ -29,6 +29,7 @@ test('normalizeOrderStatus accepts Vietnamese and English codes', () => {
 test('nextStatus moves one step forward only', () => {
   assert.equal(nextStatus('PENDING'), 'ASSEMBLING')
   assert.equal(nextStatus('ASSEMBLING'), 'DELIVERED')
+  assert.equal(nextStatus('SHIPPING'), 'DELIVERED')
   assert.equal(nextStatus('DELIVERED'), null)
   assert.equal(nextStatus('CANCELLED'), null)
   assert.equal(nextStatus(null), null)

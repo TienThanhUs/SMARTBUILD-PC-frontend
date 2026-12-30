@@ -13,19 +13,32 @@ export function AddressBookPage() {
   const [busyId, setBusyId] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
 
-  const load = useCallback(async () => {
-    try {
-      setAddresses(await addressApi.list())
-      setStatus('success')
-    } catch (err) {
-      setError(err.message || 'Không tải được sổ địa chỉ.')
-      setStatus('error')
-    }
+  const applyList = useCallback((list) => {
+    setAddresses(list)
+    setStatus('success')
   }, [])
 
+  const applyError = useCallback((err) => {
+    setError(err.message || 'Không tải được sổ địa chỉ.')
+    setStatus('error')
+  }, [])
+
+  const load = useCallback(
+    () => addressApi.list().then(applyList, applyError),
+    [applyList, applyError],
+  )
+
+  // Lần tải đầu: bỏ qua kết quả nếu trang đã đóng trước khi API trả về.
   useEffect(() => {
-    load()
-  }, [load])
+    let ignore = false
+    addressApi.list().then(
+      (list) => !ignore && applyList(list),
+      (err) => !ignore && applyError(err),
+    )
+    return () => {
+      ignore = true
+    }
+  }, [applyList, applyError])
 
   const handleCreate = async (values) => {
     await addressApi.create(values)
@@ -62,21 +75,17 @@ export function AddressBookPage() {
     runAction(address, () => addressApi.setDefault(address.id), 'Không đặt được địa chỉ mặc định.')
 
   if (status === 'loading') {
-    return (
-      <div className="card animate-pulse space-y-4 p-6">
-        <div className="h-6 w-40 rounded bg-surface-muted" />
-        <div className="h-16 rounded bg-surface-muted" />
-      </div>
-    )
+    return <p role="status" className="lead">Đang tải sổ địa chỉ...</p>
   }
 
   if (status === 'error') {
     return (
-      <div className="card space-y-4 p-6">
-        <FormError message={error} />
+      <>
+        <h1>Chưa mở được sổ địa chỉ</h1>
+        <FormError message={error} className="my-5 max-w-xl" />
         <button
           type="button"
-          className="btn-primary"
+          className="btn"
           onClick={() => {
             setStatus('loading')
             load()
@@ -84,27 +93,22 @@ export function AddressBookPage() {
         >
           Thử lại
         </button>
-      </div>
+      </>
     )
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Sổ địa chỉ</h1>
-          <p className="mt-1 text-sm text-text-muted">Địa chỉ giao hàng dùng khi đặt đơn.</p>
-        </div>
+    <div className="max-w-3xl">
+      <div className="bar">
+        <h1>Sổ địa chỉ</h1>
         {editing !== 'new' && (
-          <button type="button" className="btn-primary" onClick={() => setEditing('new')}>
-            Thêm địa chỉ
-          </button>
+          <button type="button" className="btn btn-small" onClick={() => setEditing('new')}>Thêm địa chỉ</button>
         )}
       </div>
 
       {editing === 'new' && (
-        <section className="card p-5">
-          <h2 className="mb-4 font-bold">Địa chỉ mới</h2>
+        <section className="till mb-8">
+          <h2>Địa chỉ mới</h2>
           <AddressForm
             initial={{ isDefault: addresses.length === 0 }}
             onSubmit={handleCreate}
@@ -116,51 +120,47 @@ export function AddressBookPage() {
       <FormError message={actionError} />
 
       {addresses.length === 0 && editing !== 'new' ? (
-        <div className="card p-8 text-center text-sm text-text-muted">Bạn chưa lưu địa chỉ nào.</div>
+        <p className="lead">Lưu địa chỉ một lần, lần sau chỉ cần chọn khi thanh toán.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="addresses">
           {addresses.map((address) => (
-            <li key={address.id} className="card p-5">
+            <li key={address.id}>
               {editing === address.id ? (
-                <AddressForm
-                  initial={address}
-                  onSubmit={handleUpdate(address)}
-                  onCancel={() => setEditing(null)}
-                />
+                <div className="w-full py-3">
+                  <AddressForm initial={address} onSubmit={handleUpdate(address)} onCancel={() => setEditing(null)} />
+                </div>
               ) : (
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 text-sm">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                      {address.receiverName}
-                      <span className="font-normal text-text-muted">· {address.phone}</span>
-                      {address.isDefault && <span className="badge-success">Mặc định</span>}
-                    </p>
-                    <p className="mt-1 text-text-secondary">{formatAddress(address)}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {!address.isDefault && (
+                <>
+                  <div>
+                    <h2>{address.receiverName}</h2>
+                    <p>{address.phone}</p>
+                    <p>{formatAddress(address)}</p>
+                    {address.isDefault ? (
+                      <p className="good">Địa chỉ mặc định</p>
+                    ) : (
                       <button
                         type="button"
-                        className="btn-ghost"
+                        className="link"
                         disabled={busyId === address.id}
                         onClick={() => handleSetDefault(address)}
                       >
-                        Đặt mặc định
+                        Đặt làm mặc định
                       </button>
                     )}
-                    <button type="button" className="btn-secondary" onClick={() => setEditing(address.id)}>
-                      Sửa
-                    </button>
+                  </div>
+                  <div className="address-side">
+                    <button type="button" className="link" aria-label={`Sửa địa chỉ của ${address.receiverName}`} onClick={() => setEditing(address.id)}>Sửa</button>
                     <button
                       type="button"
-                      className="btn-ghost text-error-text hover:bg-error-bg"
+                      className="link"
+                      aria-label={`Xóa địa chỉ của ${address.receiverName}`}
                       disabled={busyId === address.id}
                       onClick={() => setPendingDelete(address)}
                     >
                       Xóa
                     </button>
                   </div>
-                </div>
+                </>
               )}
             </li>
           ))}
@@ -170,7 +170,7 @@ export function AddressBookPage() {
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title="Xóa địa chỉ này?"
-        message={pendingDelete ? `${pendingDelete.receiverName} · ${formatAddress(pendingDelete)}` : ''}
+        message={pendingDelete ? `${pendingDelete.receiverName}, ${formatAddress(pendingDelete)}` : ''}
         confirmLabel="Xóa địa chỉ"
         busy={Boolean(pendingDelete) && busyId === pendingDelete.id}
         onConfirm={confirmDelete}

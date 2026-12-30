@@ -8,9 +8,9 @@ export function AccountMenu() {
 
   if (!user) {
     return (
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <Link to="/login" className="btn-ghost whitespace-nowrap px-2.5 text-xs sm:px-3.5 sm:text-sm">Đăng nhập</Link>
-        <Link to="/register" className="btn-primary whitespace-nowrap px-2.5 text-xs sm:px-4 sm:text-sm">Đăng ký</Link>
+      <div className="flex shrink-0 items-center gap-4">
+        <Link to="/login" className="top-link">Đăng nhập</Link>
+        <Link to="/register" className="top-link hidden sm:inline-flex">Đăng ký</Link>
       </div>
     )
   }
@@ -22,7 +22,7 @@ export function AccountMenu() {
 
   return (
     <details className="relative">
-      <summary className="btn-ghost cursor-pointer list-none gap-2">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium">
         <span className="grid size-7 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
           {user.fullName?.[0]?.toUpperCase() ?? '?'}
         </span>
