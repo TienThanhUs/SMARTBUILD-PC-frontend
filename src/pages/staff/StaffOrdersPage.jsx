@@ -83,7 +83,7 @@ export function StaffOrdersPage() {
             type="button"
             role="tab"
             aria-selected={status === tab.value}
-            className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`min-h-11 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
               status === tab.value
                 ? 'border-brand-600 bg-brand-600 text-on-brand'
                 : 'border-border bg-surface text-text-secondary hover:border-border-strong'

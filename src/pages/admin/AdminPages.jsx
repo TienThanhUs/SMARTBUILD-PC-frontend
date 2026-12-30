@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { adminApi } from '../../api/admin'
+import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { buildDateRange, shortPeriod, validateCoupon } from '../../utils/admin'
 import { formatCurrencyVND, formatDateTime } from '../../utils/format'
 
 const messageOf = (error) =>
@@ -131,26 +133,37 @@ function Field({ label, children }) {
   )
 }
 
+const PRODUCT_STATUS_LABELS = { ACTIVE: 'Đang bán', OUT_OF_STOCK: 'Hết hàng', INACTIVE: 'Ngừng bán' }
+
 const inputClass =
   'min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
 
 function Modal({ title, onClose, children }) {
+  const ref = useRef(null)
+  const titleId = useId()
+
+  // <dialog> gốc: nền mờ phủ kín, giữ focus bên trong và đóng được bằng Esc.
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
       }}
+      onMouseDown={(event) => {
+        if (event.target === ref.current) onClose()
+      }}
+      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface p-5 shadow-2xl"
-      >
+      <div className="p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink">{title}</h2>
+          <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
           <button
             type="button"
             aria-label="Đóng hộp thoại"
@@ -161,20 +174,9 @@ function Modal({ title, onClose, children }) {
           </button>
         </div>
         {children}
-      </section>
-    </div>
+      </div>
+    </dialog>
   )
-}
-
-function toIsoDate(date) {
-  return date.toISOString().slice(0, 10)
-}
-
-function buildDateRange(days) {
-  const to = new Date()
-  const from = new Date(to)
-  from.setDate(from.getDate() - Math.max(1, Number(days) - 1))
-  return { from: toIsoDate(from), to: toIsoDate(to), groupBy: Number(days) > 90 ? 'MONTH' : 'DAY' }
 }
 
 export function AdminDashboardPage() {
@@ -230,9 +232,10 @@ export function AdminDashboardPage() {
         title="Dashboard doanh thu"
         description="Tổng quan kết quả kinh doanh của SmartBuild PC."
         action={
+          <div className="w-full sm:w-52">
           <select
             aria-label="Khoảng thời gian"
-            className={`${inputClass} w-auto`}
+            className={inputClass}
             value={range}
             onChange={(event) => handleRangeChange(event.target.value)}
           >
@@ -241,6 +244,7 @@ export function AdminDashboardPage() {
             <option value="90">90 ngày gần đây</option>
             <option value="365">12 tháng gần đây</option>
           </select>
+          </div>
         }
       />
 
@@ -257,7 +261,7 @@ export function AdminDashboardPage() {
           <section className="card p-5">
             <h2 className="font-bold text-ink">Doanh thu theo thời gian</h2>
             {series.length ? (
-              <div className="mt-5 flex h-64 items-end gap-2 border-b border-border px-2">
+              <div className={`mt-5 flex h-64 items-end border-b border-border px-2 ${series.length > 45 ? 'gap-px' : series.length > 12 ? 'gap-0.5 sm:gap-1' : 'gap-2'}`}>
                 {series.map((point, index) => {
                   const amount = Number(point.revenue ?? 0)
                   const max = Math.max(...series.map((entry) => Number(entry.revenue ?? 0)), 1)
@@ -267,7 +271,7 @@ export function AdminDashboardPage() {
                       key={label || index}
                       className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
                     >
-                      <span className="hidden text-[10px] text-text-muted group-hover:block">
+                      <span className="hidden w-0 justify-center whitespace-nowrap text-[10px] text-text-muted group-hover:flex">
                         {formatCurrencyVND(amount)}
                       </span>
                       <div
@@ -275,7 +279,10 @@ export function AdminDashboardPage() {
                         className="w-full max-w-12 rounded-t bg-brand-600"
                         style={{ height: `${Math.max(4, (amount / max) * 190)}px` }}
                       />
-                      <span className="max-w-full truncate text-[10px] text-text-muted">{label}</span>
+                      {/* Nhiều cột thì chỉ ghi vài mốc, nhãn dài hơn cột vẫn nằm trên một dòng. */}
+                      <span className="flex h-4 w-0 justify-center whitespace-nowrap text-[10px] text-text-muted">
+                        {index % Math.ceil(series.length / 6) === 0 ? shortPeriod(label) : ''}
+                      </span>
                     </div>
                   )
                 })}
@@ -431,7 +438,7 @@ export function AdminProductsPage() {
       {actionError && !editing && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
 
-      <DataTable
+      {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={rows}
         columns={[
           { key: 'name', label: 'Sản phẩm' },
@@ -450,7 +457,7 @@ export function AdminProductsPage() {
             label: 'Tồn kho',
             render: (r) => r.stockQuantity ?? 0,
           },
-          { key: 'status', label: 'Trạng thái' },
+          { key: 'status', label: 'Trạng thái', render: (r) => PRODUCT_STATUS_LABELS[r.status] ?? r.status ?? '—' },
           {
             key: 'actions',
             label: 'Thao tác',
@@ -480,7 +487,7 @@ export function AdminProductsPage() {
             ),
           },
         ]}
-      />
+      />}
 
       {editing && (
         <Modal title={editing.id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm'} onClose={() => setEditing(null)}>
@@ -492,6 +499,8 @@ export function AdminProductsPage() {
             <Field label="Danh mục">
               <select
                 required
+                // Danh mục tải xong sau khi mở form thì dựng lại để chọn đúng giá trị đang có.
+                key={categories.length ? 'ready' : 'loading'}
                 name="categoryId"
                 defaultValue={editing.categoryId ?? ''}
                 className={inputClass}
@@ -629,7 +638,7 @@ export function AdminCategoriesPage() {
       />
       {actionError && !editing && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
-      <DataTable
+      {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={items}
         columns={[
           { key: 'name', label: 'Tên danh mục' },
@@ -664,7 +673,7 @@ export function AdminCategoriesPage() {
             ),
           },
         ]}
-      />
+      />}
       {editing && (
         <Modal title={editing.id ? 'Sửa danh mục' : 'Thêm danh mục'} onClose={() => setEditing(null)}>
           <form onSubmit={save} className="space-y-3">
@@ -713,6 +722,11 @@ export function AdminCouponsPage() {
     event.preventDefault()
     setActionError('')
     const raw = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const invalid = validateCoupon(raw)
+    if (invalid) {
+      setActionError(invalid)
+      return
+    }
     const body = {
       code: raw.code?.trim().toUpperCase(),
       discountType: raw.discountType,
@@ -766,11 +780,15 @@ export function AdminCouponsPage() {
       />
       {actionError && !editing && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
-      <DataTable
+      {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={items}
         columns={[
           { key: 'code', label: 'Mã coupon' },
-          { key: 'discountType', label: 'Loại giảm' },
+          {
+            key: 'discountType',
+            label: 'Loại giảm',
+            render: (r) => (r.discountType === 'PERCENTAGE' ? 'Theo phần trăm' : 'Số tiền cố định'),
+          },
           {
             key: 'discountValue',
             label: 'Giá trị',
@@ -813,7 +831,7 @@ export function AdminCouponsPage() {
             ),
           },
         ]}
-      />
+      />}
       {editing && (
         <Modal title="Tạo coupon" onClose={() => setEditing(false)}>
           <form onSubmit={save} className="space-y-3">
@@ -867,6 +885,11 @@ export function AdminCouponsPage() {
 export function AdminUsersPage() {
   const { items, loading, error, refresh } = useAdminList(() => adminApi.getUsers({ page: 0, size: 100 }))
   const [actionError, setActionError] = useState('')
+  const [pending, setPending] = useState(null) // { user, role } đổi quyền | { user } khóa tài khoản
+  const [busy, setBusy] = useState(false)
+  const { user: me } = useAuth()
+  // Tự khóa hoặc tự hạ quyền là mất luôn đường vào trang quản trị.
+  const isMe = (r) => Boolean(me) && (r.id ?? r.userId) === (me.id ?? me.userId)
 
   async function changeRole(user, role) {
     setActionError('')
@@ -888,6 +911,14 @@ export function AdminUsersPage() {
     }
   }
 
+  async function confirmPending() {
+    setBusy(true)
+    if (pending.role) await changeRole(pending.user, pending.role)
+    else await toggleStatus(pending.user)
+    setBusy(false)
+    setPending(null)
+  }
+
   return (
     <div className="space-y-5">
       <PageHeading
@@ -896,7 +927,7 @@ export function AdminUsersPage() {
       />
       {actionError && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
-      <DataTable
+      {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={items}
         columns={[
           { key: 'fullName', label: 'Họ tên', render: (r) => r.fullName ?? r.name ?? '—' },
@@ -910,7 +941,8 @@ export function AdminUsersPage() {
                 aria-label={`Vai trò ${r.email ?? r.id}`}
                 className={inputClass}
                 value={r.role ?? 'CUSTOMER'}
-                onChange={(event) => changeRole(r, event.target.value)}
+                disabled={isMe(r)}
+                onChange={(event) => setPending({ user: r, role: event.target.value })}
               >
                 <option value="CUSTOMER">CUSTOMER</option>
                 <option value="STAFF">STAFF</option>
@@ -931,17 +963,35 @@ export function AdminUsersPage() {
           {
             key: 'actions',
             label: 'Thao tác',
-            render: (r) => (
+            render: (r) => isMe(r) ? (
+              <span className="text-text-muted">Tài khoản của bạn</span>
+            ) : (
               <button
                 type="button"
                 className="min-h-11 px-1 font-medium text-brand-700 hover:underline"
-                onClick={() => toggleStatus(r)}
+                onClick={() => (r.isActive ? setPending({ user: r }) : toggleStatus(r))}
               >
                 {r.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
               </button>
             ),
           },
         ]}
+      />}
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title={pending?.role ? 'Xác nhận đổi vai trò' : 'Xác nhận khóa tài khoản'}
+        message={
+          pending
+            ? pending.role
+              ? `Đổi vai trò của ${pending.user.email} thành ${pending.role}?`
+              : `${pending.user.email} sẽ không đăng nhập được cho tới khi mở khóa.`
+            : ''
+        }
+        confirmLabel={pending?.role ? 'Đổi vai trò' : 'Khóa'}
+        tone={pending?.role ? 'primary' : 'danger'}
+        busy={busy}
+        onConfirm={confirmPending}
+        onCancel={() => setPending(null)}
       />
     </div>
   )

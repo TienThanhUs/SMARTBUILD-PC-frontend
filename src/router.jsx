@@ -96,6 +96,7 @@ export const router = createBrowserRouter([
   },
   {
     element: <RequireAuth roles={[STAFF, ADMIN]} />,
+    hydrateFallbackElement: <p className="p-6 text-sm text-text-muted">Đang tải...</p>,
     children: [
       {
         element: <DashboardLayout />,

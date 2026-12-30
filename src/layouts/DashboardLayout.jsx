@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { AccountMenu } from '../components/AccountMenu'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../auth/AuthContext'
@@ -41,6 +42,17 @@ function SidebarGroup({ title, items }) {
 export function DashboardLayout() {
   const { user } = useAuth()
   const isAdmin = user?.role === ROLES.ADMIN
+  const { pathname } = useLocation()
+  const navRef = useRef(null)
+
+  // Trên điện thoại menu cuộn ngang: đưa mục đang mở vào giữa để không bị khuất.
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!active) return
+    const box = active.getBoundingClientRect()
+    nav.scrollLeft += box.left - nav.getBoundingClientRect().left - (nav.clientWidth - box.width) / 2
+  }, [pathname])
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -48,7 +60,7 @@ export function DashboardLayout() {
         <div className="flex h-16 items-center px-4 text-white [&_a]:text-white">
           <Logo to={isAdmin ? '/admin/dashboard' : '/staff/orders'} />
         </div>
-        <nav className="flex gap-4 overflow-x-auto px-3 pb-3 md:block md:space-y-6 md:pb-6">
+        <nav ref={navRef} aria-label="Khu vực làm việc" className="flex gap-4 overflow-x-auto px-3 pb-3 md:block md:space-y-6 md:pb-6">
           {isAdmin && <SidebarGroup title="Quản trị" items={ADMIN_ITEMS} />}
           <SidebarGroup title="Vận hành" items={STAFF_ITEMS} />
         </nav>

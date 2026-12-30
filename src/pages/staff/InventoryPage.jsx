@@ -12,9 +12,9 @@ const PAGE_SIZE = 20
 
 function StockBadge({ quantity }) {
   const level = stockLevel(quantity)
-  if (level === 'out') return <span className="badge-error">Hết hàng</span>
+  if (level === 'out') return <span className="badge-error whitespace-nowrap">Hết hàng</span>
   if (level === 'low') {
-    return <span className="badge-warning">Sắp hết</span>
+    return <span className="badge-warning whitespace-nowrap">Sắp hết</span>
   }
   return null
 }
@@ -172,13 +172,13 @@ export function InventoryPage() {
               ) : (
                 <span className="size-12 shrink-0 rounded-lg bg-surface-muted" />
               )}
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
                 <span className="line-clamp-2 font-medium text-ink">{item.name}</span>
                 {item.category && <span className="text-xs text-text-muted">{item.category}</span>}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="ml-16 flex flex-1 items-center gap-2 sm:ml-0 sm:flex-none sm:justify-end">
                 <StockBadge quantity={item.quantity} />
-                <span className="w-14 text-right text-base font-bold tabular-nums">{item.quantity}</span>
+                <span className="min-w-6 text-base font-bold sm:w-14 sm:text-right tabular-nums">{item.quantity}</span>
               </span>
               <button
                 type="button"
