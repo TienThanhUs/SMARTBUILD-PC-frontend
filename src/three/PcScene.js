@@ -50,6 +50,7 @@ const PLAN = PLAN0.flatMap(([n, o, k]) =>
 // Vỏ và dây chuyển ba màu theo vị trí, mép nghiêng ánh lên màu thứ ba như sơn đổi màu. dark: vỏ tối.
 
 const ease = (t) => 1 - Math.pow(1 - t, 3),
+  smooth = (t) => t * t * t * (t * (6 * t - 15) + 10),
   clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -57,6 +58,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const IDLE_FRAME_MS = 1000 / 30
 const BUSY_FRAME_MS = 1000 / 60
 const REST_AFTER_MS = 12000
+// Tách rời: cả chuyến kéo dài bao lâu, và món đầu với món cuối lệch nhau bao nhiêu phần của chuyến.
+const EXPLODE_SECONDS = 1.7
+const EXPLODE_STAGGER = 0.42
 // Độ nét giảm dần khi card đồ họa không theo kịp (khung hình kế tiếp tới trễ hơn SLOW_FRAME_MS).
 const SHARPNESS = [1.5, 1, 0.85, 0.7, 0.6]
 const SLOW_FRAME_MS = 22
@@ -67,8 +71,9 @@ export class PcScene {
   constructor() {
     this.look = {}
     this.asm = 1
-    this.exp = 0
+    this.exp = 0 // 0 là máy nguyên, 1 là tách hết (đã làm mượt, máy quay lùi theo số này)
     this.expTo = 0
+    this.expRaw = 0 // như exp nhưng chạy đều theo thời gian
     this.power = 1
     this.dark = 0
     this.darkTo = 0
@@ -78,7 +83,7 @@ export class PcScene {
     this.focus = null
     this.opts = {}
     this.zoom = this.zoomTo = 1
-    this.solo01 = 0
+    this.inset = 0
     this.parts = {}
     this.t = 0
   }
@@ -515,7 +520,7 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
     if (dual) {
       psu.base.set(-1.45, 4.55 - C.H + 1.75, -0.62)
       psu.q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))
-      psu.off = V(-1.6, -0.2, -2.8)
+      psu.off = V(2.7, 3.1, -1.6)
     } else {
       psu.base.set(-1.52, 4.55 - C.H + C.ft + 0.93, 0.36)
       psu.q.setFromEuler(new THREE.Euler(Math.PI, 0, 0))
@@ -596,11 +601,18 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
   kind(n) {
     return /^(case|[fr]fan)_/.test(n) ? 'CASE' : PLAN.find((p) => p[0] === n)?.[2] || ''
   }
+  // đang chiếu phim lắp ráp, đang bay món vào hoặc thanh kéo chưa tới cuối thì chờ xong mới làm nổi món được chỉ tới,
+  // nếu không các món khác mờ đi giữa chừng
   setFocus(k) {
+    this.nextFocus = k
+    if (k && this.playing()) return
     if (this.focus === k) return
     this.focus = k
     if (this.scene) this._ghosts()
     this.dirty()
+  }
+  playing() {
+    return Boolean(this.anim) || this.asm < 1 || Object.values(this.parts).some((p) => p.fly > 0 || p.rej > 0)
   }
   setSolo(k, inside) {
     this.solo = k
@@ -631,7 +643,8 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
     }
     this.box = box
     this.opts = { yaw: 0.72, pitch: 0.2, fit: 1, ...opts }
-    this.expTo = this.exp = opts.exp || 0
+    this.expTo = this.exp = this.expRaw = opts.exp || 0
+    this.nextFocus = null
     this.focus = null
     this.solo = opts.solo || null
     this.inside = false
@@ -661,6 +674,7 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
     const w = this.box.clientWidth,
       h = this.box.clientHeight
     if (!w || !h) return
+    this.inset = parseFloat(getComputedStyle(this.box).getPropertyValue('--inset')) || 0
     this.r.setPixelRatio(
       this.lite ? 0.8 : Math.min(devicePixelRatio || 1, SHARPNESS[this.level]),
     )
@@ -785,15 +799,18 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
     return h ? this.kind(h.object.userData.part) || null : null
   }
   // vị trí một món trên màn hình, tính theo % khung
-  at(k) {
+  // Vị trí của một món trên khung, tính theo phần trăm. `lift` từ -1 (đáy món) tới 1 (đỉnh món).
+  at(k, lift = 0) {
     const n = this.names(k)[0],
       p = this.parts[n]
     if (!p) return null
     if (!p.c) {
-      const b = new THREE.Box3().setFromObject(p.o)
+      const b = new THREE.Box3().setFromObject(p.o),
+        top = b.getCenter(V(0, 0, 0)).setY(b.max.y)
       p.c = p.o.worldToLocal(b.getCenter(V(0, 0, 0)))
+      p.up = p.o.worldToLocal(top).sub(p.c)
     }
-    const v = p.o.localToWorld(p.c.clone()).project(this.cam)
+    const v = p.o.localToWorld(p.c.clone().addScaledVector(p.up, lift)).project(this.cam)
     return [(v.x + 1) * 50, (1 - v.y) * 50]
   }
   wake() {
@@ -873,8 +890,13 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
       if (this.power === this.powTo) this.powTo = null
       mv = true
     }
-    if (this.exp !== this.expTo) moved = true
-    this.exp = to(this.exp, this.expTo)
+    if (this.expRaw !== this.expTo) {
+      const s = calm || snap ? 1 : dt / EXPLODE_SECONDS
+      this.expRaw = this.expTo > this.expRaw ? Math.min(this.expTo, this.expRaw + s) : Math.max(this.expTo, this.expRaw - s)
+      this.exp = smooth(this.expRaw)
+      mv = moved = true
+    }
+    if (this.nextFocus !== this.focus && !this.playing()) this.setFocus(this.nextFocus)
     this.dark = to(this.dark, this.darkTo)
     this.yaw = to(this.yaw, this.yawTo)
     this.pitch = to(this.pitch, this.pitchTo)
@@ -924,7 +946,10 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
         q = Math.min(q, ease(1 - p.fly))
         mv = moved = true
       }
-      const f = hit ?? Math.max(1 - q, this.exp * (/^(glass|front)/.test(n) ? 0.8 : 1))
+      // tách rời: món lắp sau cùng (kính, mặt trước) ra trước, mainboard ra sau cùng; ráp lại thì ngược lại
+      const turn = N > 1 ? 1 - i / (N - 1) : 0,
+        out = smooth(clamp((this.expRaw - turn * EXPLODE_STAGGER) / (1 - EXPLODE_STAGGER)))
+      const f = hit ?? Math.max(1 - q, out * (/^(glass|front)/.test(n) ? 0.8 : 1))
       if (solo && solo.includes(n) && !OWN.test(n)) {
         p.o.quaternion.identity()
       } else p.o.quaternion.copy(p.q)
@@ -994,12 +1019,14 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
       this.floor.position.y = this.solo === 'CASE' ? -0.01 : q[3] - 0.02
     } else this.floor.position.y = -0.01
     const e = this.exp
-    hw += e * (this.box?.clientWidth > 640 ? 4.6 : 2.5)
-    hh += e * 1.15
+    hw += e * (this.box?.clientWidth > 640 ? 4.4 : 2.5)
+    hh += e * 1.75
     tz += e * 1.2
-    ty += e * 0.15
+    ty += e * 0.62
     const tan = Math.tan((this.cam.fov * Math.PI) / 360),
-      d = (Math.max(hh / tan, hw / (tan * this.cam.aspect)) * 1.06) / this.opts.fit + (solo ? 0.2 : 1.4),
+      // máy nguyên nằm trong phần khung còn trống (CSS chừa `--inset` bên trái cho chữ), tách ra thì dùng cả khung
+      inset = this.inset * (1 - e),
+      d = (Math.max(hh / tan, hw / (tan * this.cam.aspect * (1 - inset))) * 1.06) / this.opts.fit + (solo ? 0.2 : 1.4),
       y =
         this.yaw +
         (this.opts.sway && !calm ? Math.sin(this.t * 0.35) * 0.07 : 0) +
@@ -1007,6 +1034,9 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
       h = this.pitch
     this.cam.position.set(tx + Math.sin(y) * Math.cos(h) * d, ty + Math.sin(h) * d, tz + Math.cos(y) * Math.cos(h) * d)
     this.cam.lookAt(tx, ty, tz)
+    const { clientWidth: bw, clientHeight: bh } = this.box
+    if (inset > 0) this.cam.setViewOffset(bw, bh, (-inset / 2) * bw, 0, bw, bh)
+    else if (this.cam.view?.enabled) this.cam.clearViewOffset()
     if (moved) this.r.shadowMap.needsUpdate = true
     this.r.render(this.scene, this.cam)
     this.opts.onframe?.(this)

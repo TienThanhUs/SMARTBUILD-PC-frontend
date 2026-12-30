@@ -2,9 +2,11 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { buildPcWithAi } from '../../api/aiBuilder'
 import { BuilderHeader } from '../../components/BuilderHeader'
-import { BuilderStage } from '../../components/BuilderStage'
 import { FormError } from '../../components/FormError'
+import { LookSwatches } from '../../components/LookSwatches'
 import { PartRows } from '../../components/PartRows'
+import { PcStage } from '../../components/PcStage'
+import { StageTools } from '../../components/StageTools'
 import { MAX_BUDGET, usePartsCatalog } from '../../context/StudioContext'
 import { useToast } from '../../context/ToastContext'
 import { DEFAULT_SET_INDEX, READY_SETS } from '../../data/presets'
@@ -16,20 +18,7 @@ import { artUrl, posterOf } from '../../utils/partArt'
 import { PURPOSES, SLOTS, checkBuild, formatDong, totalPrice } from '../../utils/pcBuild'
 
 const MIN_AI_BUDGET = 5
-
-const storageText = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`)
-
-// "Core i5-13400F, RTX 4060 Ti, 32 GB RAM, case NZXT H9 Flow, SSD 1 TB"
-function describeSet(build) {
-  const { CPU, GPU, RAM, CASE, STORAGE } = build
-  return [
-    CPU?.shortName.replace(/Intel |AMD /, ''),
-    GPU && (GPU.specs.chipset ?? GPU.shortName).replace('GeForce ', ''),
-    RAM && (RAM.specs.capacityGb ? `${RAM.specs.capacityGb} GB RAM` : RAM.shortName),
-    CASE && `case ${CASE.shortName.replace(/ (Black|White|ARGB|RGB|Dual-Chamber)/g, '')}`,
-    STORAGE && (STORAGE.specs.capacityGb ? `SSD ${storageText(STORAGE.specs.capacityGb)}` : STORAGE.shortName),
-  ].filter(Boolean).join(', ')
-}
+const STAGE_OPTIONS = { sway: true, fit: 0.92 }
 
 // Cấu hình AI trả về dùng mã danh mục của backend; đổi sang linh kiện của trang và bổ sung thông số còn thiếu.
 function readAiBuild(components, byId) {
@@ -48,8 +37,10 @@ export function AiBuilderPage() {
   const toast = useToast()
   const { catalog, preset, picker, byId, purpose, budget, update, replaceBuild } = usePartsCatalog()
   const { buy, buying, error: buyError } = useBuyParts()
-  const listRef = useRef(null)
+  const showRef = useRef(null)
+  const stageRef = useRef(null)
   const [focus, setFocus] = useState(null)
+  const [exploded, setExploded] = useState(false)
   const [selected, setSelected] = useState(DEFAULT_SET_INDEX)
   const [custom, setCustom] = useState(null) // máy AI phối theo mô tả, luôn đứng đầu danh sách
 
@@ -71,6 +62,21 @@ export function AiBuilderPage() {
   const current = sets[index]
   const shown = current?.build ?? SAMPLE_BUILD
 
+  const explode = (on) => {
+    setExploded(on)
+    stageRef.current?.setExploded(on)
+  }
+  const play = () => {
+    setExploded(false)
+    stageRef.current?.play()
+  }
+  // Đổi máy thì thùng tự ráp lại, nút cũng phải trở về "Tách rời".
+  const [prevShown, setPrevShown] = useState(shown)
+  if (prevShown !== shown) {
+    setPrevShown(shown)
+    setExploded(false)
+  }
+
   const choose = (next) => {
     setSelected(next)
     setFocus(null)
@@ -88,7 +94,7 @@ export function AiBuilderPage() {
   const showCustom = (item) => {
     setCustom({ ...item, purpose })
     setSelected(0)
-    requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => showRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   const askAi = async (event) => {
@@ -114,6 +120,7 @@ export function AiBuilderPage() {
       const build = readAiBuild(result.components, byId)
       if (!Object.keys(build).length) throw new Error('AI chưa tìm được linh kiện nào phù hợp.')
       showCustom({
+        name: 'Máy AI phối',
         title: `Máy theo mô tả của bạn, ${money.toLocaleString('vi-VN')} triệu`,
         budget: money,
         build,
@@ -127,6 +134,7 @@ export function AiBuilderPage() {
       const build = picker.pick(money * 1e6, purpose)
       if (build) {
         showCustom({
+          name: 'Máy theo ngân sách',
           title: `Máy theo ngân sách ${money.toLocaleString('vi-VN')} triệu`,
           budget: money,
           build,
@@ -143,118 +151,126 @@ export function AiBuilderPage() {
   return (
     <>
       <BuilderHeader current="/ai-builder" />
-      <div className="rack">
-        <BuilderStage
+      <section className="show" ref={showRef} aria-label="Máy ráp sẵn">
+        <ul className="show-sets" aria-label="Chọn máy">
+          {sets.map((item, position) => (
+            <li key={`${item.title}-${item.budget}`}>
+              <button type="button" aria-pressed={position === index} onClick={() => choose(position)}>
+                <img src={artUrl(item.poster ?? 'may-game-30')} alt="" />
+                <span>
+                  <b>{item.name ?? item.title}</b>
+                  {formatDong(totalPrice(item.build))}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <PcStage
+          ref={stageRef}
           build={shown}
           alt="Máy đang chọn"
           poster={current?.poster ?? 'may-game-30'}
+          options={STAGE_OPTIONS}
           focus={focus}
           onFocusSlot={setFocus}
         />
 
-        <div className="rack-list" ref={listRef}>
-          <h2>Máy ráp sẵn</h2>
-          <p className="muted">Mỗi máy đủ 8 món và đã kiểm tra lắp vừa nhau. Bấm vào một máy để xem.</p>
-
-          {catalog.status !== 'ready' && <p className="mt-6" role="status">Đang tải linh kiện...</p>}
-          {catalog.status === 'ready' && !sets.length && (
-            <p className="mt-6">Kho chưa đủ 8 loại linh kiện hợp nhau để phối máy sẵn. Bạn vẫn có thể tự ráp từng món.</p>
-          )}
-
-          <ul className="sets">
-            {sets.map((item, position) => {
-              const open = position === index
-              return (
-                <li key={`${item.title}-${item.budget}`} className={open ? 'is-open' : ''}>
-                  <button type="button" className="set-head" aria-expanded={open} onClick={() => choose(position)}>
-                    {item.poster && <img src={artUrl(item.poster)} alt="" loading="lazy" />}
-                    <b>{item.title}</b>
-                    <span className="price">{formatDong(totalPrice(item.build))}</span>
-                    <span className="muted">{describeSet(item.build)}</span>
-                  </button>
-                  {open && (
-                    <SetDetail
-                      item={item}
-                      focus={focus}
-                      onFocus={setFocus}
-                      buying={buying}
-                      buyError={buyError}
-                      onBuy={() => buySet(item)}
-                      onEdit={() => editSet(item)}
-                    />
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-
-          <form className="ask-ai" onSubmit={askAi} noValidate>
-            <h3>Chưa thấy máy vừa ý? Mô tả để AI phối máy riêng</h3>
-            <div className="field is-wide">
-              <label htmlFor="ai-prompt">Mô tả nhu cầu</label>
-              <textarea
-                id="ai-prompt"
-                rows={2}
-                maxLength={500}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder="Ví dụ: dựng phim 4K, chạy êm, dễ nâng cấp"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="ai-budget">Ngân sách (triệu đồng)</label>
-              <input
-                id="ai-budget"
-                type="number"
-                inputMode="numeric"
-                min={MIN_AI_BUDGET}
-                max={MAX_BUDGET}
-                value={aiBudget ?? current?.budget ?? budget}
-                onChange={(event) => setAiBudget(event.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="ai-color">Màu ưu tiên</label>
-              <select id="ai-color" value={color} onChange={(event) => setColor(event.target.value)}>
-                <option value="">Màu nào cũng được</option>
-                <option value="BLACK">Đen</option>
-                <option value="WHITE">Trắng</option>
-              </select>
-            </div>
-            <button type="submit" className="btn" disabled={asking}>
-              {asking ? 'Đang phối máy...' : 'Phối máy cho tôi'}
-            </button>
-            {askError && <p role="alert" className="bad">{askError}</p>}
-          </form>
+        <div className="show-tools">
+          <StageTools build={shown} exploded={exploded} onPlay={play} onExplode={explode} />
+          <LookSwatches build={shown} />
         </div>
-      </div>
+
+        <div className="show-bill">
+          {current ? (
+            <>
+              <h2>{current.title}</h2>
+              <SetNotes item={current} />
+              <PartRows build={current.build} focus={focus} onFocus={setFocus} />
+              <p className="show-sum">
+                Cả bộ <b>{formatDong(totalPrice(current.build))}</b>
+              </p>
+              <SetChecks item={current} />
+              <div className="actions">
+                <button type="button" className="btn" disabled={buying} onClick={() => buySet(current)}>
+                  {buying ? 'Đang thêm...' : 'Thêm cả bộ vào giỏ'}
+                </button>
+                <button type="button" className="btn btn-line" onClick={() => editSet(current)}>Đổi từng món</button>
+              </div>
+              <FormError message={buyError} className="mt-3" />
+            </>
+          ) : (
+            <p role="status">
+              {catalog.status === 'ready'
+                ? 'Kho chưa đủ 8 loại linh kiện hợp nhau để phối máy sẵn. Bạn vẫn có thể tự ráp từng món.'
+                : 'Đang tải linh kiện...'}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <form className="ask-ai" onSubmit={askAi} noValidate>
+        <h3>Chưa thấy máy vừa ý?</h3>
+        <label className="ask-ai-text">
+          <span className="sr-only">Mô tả nhu cầu</span>
+          <input
+            type="text"
+            maxLength={500}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder="Mô tả cho AI: dựng phim 4K, chạy êm, dễ nâng cấp"
+          />
+        </label>
+        <label>
+          Ngân sách (triệu)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={MIN_AI_BUDGET}
+            max={MAX_BUDGET}
+            value={aiBudget ?? current?.budget ?? budget}
+            onChange={(event) => setAiBudget(event.target.value)}
+          />
+        </label>
+        <label>
+          Màu
+          <select value={color} onChange={(event) => setColor(event.target.value)}>
+            <option value="">Màu nào cũng được</option>
+            <option value="BLACK">Đen</option>
+            <option value="WHITE">Trắng</option>
+          </select>
+        </label>
+        <button type="submit" className="btn" disabled={asking}>
+          {asking ? 'Đang phối máy...' : 'Phối máy cho tôi'}
+        </button>
+        {askError && <p role="alert" className="bad">{askError}</p>}
+      </form>
     </>
   )
 }
 
-function SetDetail({ item, focus, onFocus, buying, buyError, onBuy, onEdit }) {
+// Một dòng dưới tổng giá: máy lắp vừa nhau, hoặc chỗ cần lưu ý.
+function SetChecks({ item }) {
   const problems = checkBuild(item.build).filter((check) => !check.ok || check.warn)
+  if (!problems.length) return <p className="good">{Object.keys(item.build).length} món, đã kiểm tra lắp vừa nhau</p>
+  return problems.map((check) => (
+    <p key={check.title} className={check.ok ? 'caution' : 'bad'}>{check.detail}</p>
+  ))
+}
+
+// Lời giải thích và cảnh báo của máy do AI phối.
+function SetNotes({ item }) {
+  if (!item.note && !item.wattage && !item.serverWarnings?.length) return null
   return (
-    <>
+    <div className="show-note">
       {item.note && (
-        <p className="mb-3 rounded-control bg-surface-muted p-4">
+        <p>
           {item.byRules ? 'Phối theo quy tắc có sẵn. ' : 'AI giải thích: '}
           {item.note}
         </p>
       )}
-      <PartRows build={item.build} focus={focus} onFocus={onFocus} />
-      {item.wattage > 0 && <p className="muted mt-3">Công suất ước tính khoảng {item.wattage} W</p>}
-      {problems.map((check) => (
-        <p key={check.title} className={`mt-2 ${check.ok ? 'caution' : 'bad'}`}>{check.detail}</p>
-      ))}
+      {item.wattage > 0 && <p className="muted mt-2">Công suất ước tính khoảng {item.wattage} W</p>}
       {item.serverWarnings?.map((warning) => <p key={warning} className="caution mt-2">{warning}</p>)}
-      <FormError message={buyError} className="mt-3" />
-      <div className="actions">
-        <button type="button" className="btn" disabled={buying} onClick={onBuy}>
-          {buying ? 'Đang thêm...' : 'Thêm cả bộ vào giỏ'}
-        </button>
-        <button type="button" className="btn btn-line" onClick={onEdit}>Đổi từng món</button>
-      </div>
-    </>
+    </div>
   )
 }

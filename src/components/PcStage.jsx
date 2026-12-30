@@ -125,9 +125,7 @@ export function PcStage({
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene || scene.solo) return
-    const slot = focus && build[focus] ? focus : null
-    if (slot && scene.exp < 0.5 && scene.asm < 1) scene.setAsm(1)
-    scene.setFocus(slot)
+    scene.setFocus(focus && build[focus] ? focus : null)
   }, [focus, build, live])
 
   useImperativeHandle(ref, () => ({
@@ -211,14 +209,73 @@ function placeTag(scene, tag) {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
-const CALLOUT_GAP = 58
+const LABEL_HEIGHT = 40
+const LABEL_GAP = 8
+const BENDS = [20, 28, 36, 46, 58, 72, 88] // độ dài đoạn dọc nối tên với đoạn ngang
+const LIFTS = [0, 0.6, -0.6] // chỗ chấm trên món: giữa, gần đỉnh, gần đáy
 
-// Tên từng món khi tách rời: xếp hai cột hai bên, kẻ đường nối tới món đó.
+// Khoảng cao mà một tên cùng đoạn dọc của nó chiếm trong cột.
+const spanOf = ({ y, top }) => [Math.min(y, top - LABEL_HEIGHT / 2), Math.max(y, top + LABEL_HEIGHT / 2)]
+
+const collides = (a, b) => {
+  const [from, to] = spanOf(a)
+  const [otherFrom, otherTo] = spanOf(b)
+  return from < otherTo + LABEL_GAP && otherFrom < to + LABEL_GAP
+}
+
+// Mỗi món một đường: chấm trên món, đi ngang ra cột, quặt dọc lên tên. Hết chỗ phía trên thì tên nằm phía dưới.
+// Xếp từ trên xuống, ở mỗi món chỉ giữ cách rẻ nhất cho từng mép dưới, nên chạy nhanh dù thử rất nhiều kiểu.
+function arrangeColumn(items, right, { width, height }) {
+  let states = [{ cost: 0, bottom: 0, rows: [] }]
+  for (const { slot, spots } of [...items].sort((a, b) => a.spots[0].y - b.spots[0].y)) {
+    const next = new Map()
+    for (const { lift, x, y } of spots) {
+      const reach = (right ? width - x : x) * 0.3 // đường càng dài càng rối
+      for (const way of [-1, 1]) {
+        for (const bend of BENDS) {
+          const row = { slot, lift, right, x, y, top: y + way * (bend + LABEL_HEIGHT / 2) }
+          const [from, to] = spanOf(row)
+          const outside = from < 4 || to > height - 4
+          const own = reach + (outside ? 3000 : 0) + (way > 0 ? 70 : 0) + (lift ? 20 : 0) + Math.abs(bend - 36)
+          for (const state of states) {
+            const cost = state.cost + own + (state.rows.length && from < state.bottom + LABEL_GAP ? 5000 : 0)
+            const bottom = Math.max(state.bottom, to)
+            const key = Math.round(bottom / 6)
+            if (!(next.get(key)?.cost <= cost)) next.set(key, { cost, bottom, rows: [...state.rows, row] })
+          }
+        }
+      }
+    }
+    states = [...next.values()]
+  }
+  return states.reduce((best, state) => (state.cost < best.cost ? state : best))
+}
+
+// Thử mọi cách chia các món ra hai cột, lấy cách gọn nhất.
+function arrangeLabels(items, size) {
+  let best = { cost: Infinity }
+  for (let split = 0; split < 2 ** items.length; split++) {
+    const left = items.filter((_, i) => split & (1 << i))
+    if (Math.abs(left.length * 2 - items.length) > 3) continue // hai cột không lệch nhau quá ba món
+    const columns = [arrangeColumn(left, false, size), arrangeColumn(items.filter((item) => !left.includes(item)), true, size)]
+    const cost = columns[0].cost + columns[1].cost
+    if (cost < best.cost) best = { cost, rows: [...columns[0].rows, ...columns[1].rows] }
+  }
+  return best.rows ?? []
+}
+
+const countClashes = (rows) =>
+  rows.reduce((sum, row, i) => {
+    const tooShort = Math.abs(row.top - row.y) < LABEL_HEIGHT / 2 + 8
+    return sum + tooShort + rows.slice(i + 1).filter((other) => other.right === row.right && collides(row, other)).length
+  }, 0)
+
+// Tên từng món khi tách rời: xếp hai cột hai bên, kẻ đường gập khúc tới món đó.
 function placeCallouts(scene, build, layer) {
   if (!layer) return
   const width = layer.clientWidth
   const height = layer.clientHeight
-  const visible = scene.exp > 0.75 && scene.expTo > 0 && width > WIDE_ENOUGH_FOR_CALLOUTS
+  const visible = scene.exp > 0.97 && scene.expTo > 0 && width > WIDE_ENOUGH_FOR_CALLOUTS
   if (!visible) {
     if (layer.firstChild) layer.replaceChildren()
     return
@@ -226,8 +283,9 @@ function placeCallouts(scene, build, layer) {
 
   if (!layer.firstChild) {
     const lines = document.createElementNS(SVG_NS, 'svg')
-    lines.append(document.createElementNS(SVG_NS, 'path'))
+    for (let i = 0; i < 3; i++) lines.append(document.createElementNS(SVG_NS, 'path')) // đường, viền sáng của chấm, chấm
     layer.append(lines)
+    layer.arranged = null
     for (const slot of SLOTS) {
       const part = build[slot.key]
       if (!part || slot.key === 'CASE') continue
@@ -237,32 +295,48 @@ function placeCallouts(scene, build, layer) {
       label.dataset.slot = slot.key
       title.textContent = slot.name
       detail.textContent = part.shortName
-        .replace(/^(Intel|AMD|Asus Dual|MSI|Corsair|DeepCool) (GeForce )?/, '')
+        .replace(/^(Intel|AMD|Asus Dual|Asus|ASRock|MSI|Gigabyte|Corsair|DeepCool|Thermalright) (GeForce )?/, '')
         .replace(/ (DDR|GDDR|\(2x).*/, '')
       label.append(title, detail)
       layer.append(label)
     }
   }
 
-  const labels = [...layer.querySelectorAll('span')]
-    .map((label) => {
-      const [x, y] = scene.at(label.dataset.slot)
-      return { label, x: (x * width) / 100, y: (y * height) / 100 }
-    })
-    .sort((a, b) => a.x - b.x)
-  const half = Math.ceil(labels.length / 2)
-  let path = ''
-  for (const [right, column] of [[false, labels.slice(0, half)], [true, labels.slice(half)]]) {
-    column.sort((a, b) => a.y - b.y)
-    let nextY = height * 0.1
-    column.forEach(({ label, x, y }, index) => {
-      const top = Math.max(nextY, Math.min(y, height * 0.92 - (column.length - index) * CALLOUT_GAP))
-      nextY = top + CALLOUT_GAP
-      label.className = right ? 'is-right' : ''
-      label.style.top = `${top}px`
-      const edge = right ? width - 24 - label.offsetWidth - 8 : 24 + label.offsetWidth + 8
-      path += `M${edge} ${top}L${right ? edge - 18 : edge + 18} ${top}L${x} ${y}`
-    })
+  const labels = new Map([...layer.querySelectorAll('span')].map((label) => [label.dataset.slot, label]))
+  const spotOf = (slot, lift) => {
+    const [x, y] = scene.at(slot, lift)
+    return { lift, x: (x * width) / 100, y: (y * height) / 100 }
   }
-  layer.querySelector('path').setAttribute('d', path)
+
+  // Giữ nguyên chỗ đứng của các tên khi máy đung đưa; chỉ xếp lại khi đổi cỡ khung hoặc khi xoay máy làm chúng đè nhau.
+  const size = `${width}x${height}`
+  const old = layer.arranged
+  let rows = old?.size === size && old.rows.map((row) => ({ ...row, ...spotOf(row.slot, row.lift) }))
+  if (!rows || countClashes(rows) > old.clashes) {
+    rows = arrangeLabels([...labels.keys()].map((slot) => ({ slot, spots: LIFTS.map((lift) => spotOf(slot, lift)) })), { width, height })
+    layer.arranged = { size, rows, clashes: countClashes(rows) }
+  }
+
+  layer.classList.toggle('is-tight', width < 900) // khung hẹp thì tên đè lên máy, cần nền trắng cho dễ đọc
+  // khung rộng thì kéo hai cột chữ lại gần máy cho đường nối khỏi dài
+  const side = Math.max(16, width / 2 - 560)
+  const columnAt = (right) => {
+    const widest = Math.max(0, ...rows.filter((row) => row.right === right).map((row) => labels.get(row.slot).offsetWidth))
+    return right ? width - side - widest / 2 : side + widest / 2
+  }
+  const columns = { false: columnAt(false), true: columnAt(true) }
+  let path = ''
+  let dots = ''
+  for (const { slot, x, y, top, right } of rows) {
+    const label = labels.get(slot)
+    const column = columns[right]
+    label.style.top = `${top}px`
+    label.style.left = `${column}px`
+    path += `M${x} ${y}H${column}V${top + (top < y ? 1 : -1) * (LABEL_HEIGHT / 2 + 1)}`
+    dots += `M${x} ${y}h0`
+  }
+  const [line, halo, dot] = layer.querySelectorAll('path')
+  line.setAttribute('d', path)
+  halo.setAttribute('d', dots)
+  dot.setAttribute('d', dots)
 }
