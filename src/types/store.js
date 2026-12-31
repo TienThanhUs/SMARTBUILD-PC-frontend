@@ -156,7 +156,7 @@ export function unwrapPage(data) {
   )
 
   const totalElements = toNumber(
-    source.totalElements ?? source.total,
+    source.totalElements ?? source.totalItems ?? source.total,
     items.length
   )
 
