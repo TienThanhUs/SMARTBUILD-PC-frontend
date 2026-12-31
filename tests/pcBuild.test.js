@@ -17,7 +17,7 @@ test('nhận mã danh mục của backend lẫn của file JSON', () => {
   assert.equal(toSlotKey('SSD'), 'STORAGE')
   assert.equal(toSlotKey('Mainboard'), 'MAINBOARD')
   assert.equal(toSlotKey('khác'), null)
-  assert.equal(parts.length, 62)
+  assert.equal(parts.length, 63)
 })
 
 test('báo lỗi khi linh kiện không hợp nhau', () => {
@@ -71,7 +71,7 @@ test('tên ngắn, hình và mô hình 3D theo sản phẩm', () => {
 
 test('lọc linh kiện theo cùng tham số với API', () => {
   const count = (params) => parts.filter((part) => matchesFilters(part, params)).length
-  assert.equal(count({}), 62)
+  assert.equal(count({}), 63)
   assert.equal(count({ category: 'STORAGE' }), 7)
   assert.equal(count({ category: 'MAINBOARD', socket: 'AM5' }), 1)
   assert.equal(count({ keyword: 'nguon corsair', maxPrice: 2700000 }), 2)

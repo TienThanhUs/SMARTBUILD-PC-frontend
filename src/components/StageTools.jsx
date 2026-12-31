@@ -1,6 +1,4 @@
-import { LIGHTS } from '../data/looks'
 import { useStudio } from '../context/StudioContext'
-import { modelConfig } from '../utils/partArt'
 
 function Tile({ image, pressed, onClick, icon, children }) {
   return (
@@ -12,17 +10,11 @@ function Tile({ image, pressed, onClick, icon, children }) {
 }
 
 // Ba nút dưới thùng máy, mỗi nút là một khung hình cho thấy trước kết quả.
-export function StageTools({ build, exploded, onPlay, onExplode }) {
-  const { look, dark, update } = useStudio()
-  const light = LIGHTS[look.light] ?? LIGHTS[modelConfig(build).mix.light]
+export function StageTools({ exploded, onPlay, onExplode }) {
+  const { dark, update } = useStudio()
 
   return (
-    <div
-      className="tools"
-      role="group"
-      aria-label="Điều khiển thùng máy"
-      style={{ '--led-1': light.colors[0], '--led-2': light.colors[1] }}
-    >
+    <div className="tools" role="group" aria-label="Điều khiển thùng máy">
       <Tile image="nut-rap" onClick={onPlay} icon={<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" />}>
         Xem ráp máy
       </Tile>

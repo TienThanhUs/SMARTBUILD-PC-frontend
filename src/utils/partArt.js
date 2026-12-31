@@ -18,6 +18,7 @@ const CASE_MODELS = [
   [/lancool\s*216/i, 'lan216'],
   [/\bh9\b/i, 'h9'],
   [/\by70\b/i, 'y70'],
+  [/cubi/i, 'cubi2'],
 ]
 export const DEFAULT_CASE_MODEL = 'h9'
 export const caseModelOf = (part) =>
@@ -89,6 +90,7 @@ export const DEFAULT_MIX = {
   lan216: mix('den', 'hoang', 'hoang'),
   h9: mix('trang', 'bien', 'bien'),
   y70: mix('trang', 'keo', 'keo'),
+  cubi2: mix('trang', 'bien', 'keo'),
 }
 const mixOf = (part, model) =>
   model === 'xr' && isWhite(part?.name ?? '') ? mix('trang', 'hoang', 'hoang') : DEFAULT_MIX[model]

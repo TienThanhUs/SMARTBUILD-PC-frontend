@@ -55,3 +55,17 @@ export function nextStatus(status) {
   if (index === -1 || index === ORDER_STEPS.length - 1) return null
   return ORDER_STEPS[index + 1]
 }
+
+export function normalizeOrder(raw) {
+  const id = raw.id ?? raw.orderId
+
+  return {
+    id,
+    orderCode: raw.orderCode ?? raw.code ?? id,
+    status: normalizeOrderStatus(raw.status) ?? String(raw.status ?? '').toUpperCase(),
+    createdAt: raw.createdAt ?? raw.orderDate ?? null,
+    totalAmount: Number(
+      raw.finalPrice ?? raw.finalAmount ?? raw.totalAmount ?? raw.total ?? 0
+    ),
+  }
+}

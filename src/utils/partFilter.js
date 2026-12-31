@@ -28,3 +28,9 @@ function matchesColor(part, color) {
   const words = ` ${plainText(part.product?.color || part.name).split(/[^a-z0-9]+/).join(' ')} `
   return wanted.some((text) => words.includes(` ${text.split(/\s+/).join(' ')} `))
 }
+
+export function suggestParts(parts, keyword, limit = 5) {
+  const words = plainText(keyword).split(/[\s,]+/).filter(Boolean)
+  if (!words.length) return []
+  return parts.filter((part) => words.every((word) => plainText(part.name).includes(word))).slice(0, limit)
+}
