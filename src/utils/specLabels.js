@@ -21,6 +21,8 @@ const UNITS = {
   radiatorSizeMm: 'mm', fanRpm: 'vòng/phút', noiseLevelDb: 'dB', maxTdpSupport: 'W',
 }
 
+export const specLabel = (key) => (UNITS[key] ? `${LABELS[key] ?? key} (${UNITS[key]})` : LABELS[key] ?? key)
+
 function formatValue(value) {
   if (typeof value === 'boolean') return value ? 'Có' : 'Không'
   if (typeof value === 'number') return value.toLocaleString('vi-VN')

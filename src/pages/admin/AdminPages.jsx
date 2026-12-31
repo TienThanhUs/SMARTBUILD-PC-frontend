@@ -2,8 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Pagination } from '../../components/Pagination'
+import { SpecFields } from '../../components/SpecFields'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { buildDateRange, shortPeriod, validateCoupon } from '../../utils/admin'
 import { formatCurrencyVND, formatDateTime } from '../../utils/format'
+import { buildSpecs, missingSpecs, specInputName } from '../../utils/specForm'
+import { specLabel } from '../../utils/specLabels'
 
 const messageOf = (error) =>
   error?.response?.data?.message ?? error?.message ?? 'Đã xảy ra lỗi. Vui lòng thử lại.'
@@ -17,8 +22,11 @@ const listOf = (data) =>
         ? data
         : []
 
-function useAdminList(load) {
+// `query`: chuỗi đại diện cho bộ lọc và trang, đổi thì tải lại.
+function useAdminList(load, query = '') {
   const [items, setItems] = useState([])
+  const [pageInfo, setPageInfo] = useState({ totalPages: 1, totalElements: 0 })
+  const [loadedQuery, setLoadedQuery] = useState(query)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -35,6 +43,7 @@ function useAdminList(load) {
       .then((result) => {
         if (active) {
           setItems(listOf(result))
+          setPageInfo({ totalPages: result?.totalPages ?? 1, totalElements: result?.totalElements ?? 0 })
           setError('')
         }
       })
@@ -42,15 +51,18 @@ function useAdminList(load) {
         if (active) setError(messageOf(err))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          setLoadedQuery(query)
+        }
       })
     return () => {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reload])
+  }, [reload, query])
 
-  return { items, setItems, loading, error, refresh }
+  return { items, setItems, pageInfo, loading: loading || loadedQuery !== query, error, refresh }
 }
 
 function PageHeading({ title, description, action }) {
@@ -132,6 +144,8 @@ function Field({ label, children }) {
     </label>
   )
 }
+
+const PRODUCT_PAGE_SIZE = 20
 
 const PRODUCT_STATUS_LABELS = { ACTIVE: 'Đang bán', OUT_OF_STOCK: 'Hết hàng', INACTIVE: 'Tạm ẩn', DISCONTINUED: 'Ngừng bán' }
 
@@ -332,10 +346,16 @@ function Metric({ title, value }) {
 }
 
 export function AdminProductsPage() {
-  const { items, loading, error, refresh } = useAdminList(() => adminApi.getProducts({ page: 0, size: 100 }))
+  const [filters, setFilters] = useState({ keyword: '', categoryId: '', status: '', page: 0 })
+  const keyword = useDebouncedValue(filters.keyword.trim())
+  const params = { ...filters, keyword, size: PRODUCT_PAGE_SIZE }
+  const { items, pageInfo, loading, error, refresh } = useAdminList(
+    () => adminApi.getProducts(params),
+    JSON.stringify(params),
+  )
   const [categories, setCategories] = useState([])
-  const [keyword, setKeyword] = useState('')
   const [editing, setEditing] = useState(null)
+  const [formCategoryId, setFormCategoryId] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -353,11 +373,23 @@ export function AdminProductsPage() {
     }
   }, [])
 
-  const rows = items.filter((item) =>
-    `${item.name ?? ''} ${item.brand ?? ''} ${item.categoryCode ?? ''}`
-      .toLowerCase()
-      .includes(keyword.toLowerCase()),
-  )
+  // Vừa xóa món cuối của trang cuối thì lùi về trang còn dữ liệu.
+  const lastPage = Math.max(0, pageInfo.totalPages - 1)
+  if (!loading && !error && filters.page > lastPage) setFilters({ ...filters, page: lastPage })
+
+  const filter = (patch) => setFilters((current) => ({ ...current, ...patch, page: 0 }))
+  const isFiltering = Boolean(filters.keyword || filters.categoryId || filters.status)
+  const categoryCodeOf = (id) => categories.find((cat) => String(cat.id) === String(id))?.code
+  // Danh mục chưa tải xong thì lấy mã có sẵn trong sản phẩm đang sửa.
+  const formCategory =
+    categoryCodeOf(formCategoryId) ??
+    (String(editing?.categoryId ?? '') === String(formCategoryId) ? editing?.categoryCode : undefined)
+
+  function openForm(product) {
+    setActionError('')
+    setFormCategoryId(product.categoryId ?? '')
+    setEditing(product)
+  }
 
   async function save(event) {
     event.preventDefault()
@@ -373,8 +405,16 @@ export function AdminProductsPage() {
       status: raw.status,
       imageUrl: raw.imageUrl?.trim() || null,
       description: raw.description?.trim() || null,
-      // Form không có ô màu: gửi lại màu cũ, thiếu trường này backend sẽ xóa màu.
-      color: editing?.color ?? null,
+      color: raw.color?.trim() || null,
+      specs: buildSpecs({
+        category: formCategory,
+        oldCategory: editing?.categoryCode ?? formCategory,
+        specs: editing?.specs,
+        read: ({ key, type }) => {
+          const name = specInputName(key)
+          return type === 'list' ? form.getAll(name) : (form.get(name) ?? '')
+        },
+      }),
     }
     setBusy(true)
     try {
@@ -414,36 +454,75 @@ export function AdminProductsPage() {
           <button
             type="button"
             className="btn-primary"
-            onClick={() => {
-              setActionError('')
-              setEditing({})
-            }}
+            onClick={() => openForm({})}
           >
             + Thêm sản phẩm
           </button>
         }
       />
 
-      <div className="max-w-sm">
-        <label className="sr-only" htmlFor="admin-product-search">
-          Tìm sản phẩm
-        </label>
-        <input
-          id="admin-product-search"
-          className={inputClass}
-          placeholder="Tìm theo tên, hãng hoặc danh mục..."
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-        />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Field label="Tìm sản phẩm">
+            <input
+              type="search"
+              className={inputClass}
+              placeholder="Tên hoặc hãng"
+              value={filters.keyword}
+              onChange={(event) => filter({ keyword: event.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="Danh mục">
+          <select
+            className={inputClass}
+            value={filters.categoryId}
+            onChange={(event) => filter({ categoryId: event.target.value })}
+          >
+            <option value="">Tất cả danh mục</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>{cat.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Trạng thái">
+          <select
+            className={inputClass}
+            value={filters.status}
+            onChange={(event) => filter({ status: event.target.value })}
+          >
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(PRODUCT_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </Field>
       </div>
 
       {actionError && !editing && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
 
       {(items.length > 0 || (!loading && !error)) && <DataTable
-        rows={rows}
+        rows={items}
+        empty={isFiltering ? 'Không có sản phẩm nào khớp bộ lọc.' : undefined}
         columns={[
-          { key: 'name', label: 'Sản phẩm' },
+          {
+            key: 'name',
+            label: 'Sản phẩm',
+            render: (r) => {
+              const missing = missingSpecs(r.categoryCode, r.specs)
+              return (
+                <>
+                  {r.name}
+                  {missing.length > 0 && (
+                    <span className="mt-1 block text-xs text-warning-text">
+                      Thiếu thông số: {missing.map(specLabel).join(', ')}
+                    </span>
+                  )}
+                </>
+              )
+            },
+          },
           {
             key: 'categoryName',
             label: 'Danh mục',
@@ -468,10 +547,7 @@ export function AdminProductsPage() {
                 <button
                   type="button"
                   className="min-h-11 px-1 font-medium text-brand-700 hover:underline"
-                  onClick={() => {
-                    setActionError('')
-                    setEditing(r)
-                  }}
+                  onClick={() => openForm(r)}
                 >
                   Sửa
                 </button>
@@ -491,6 +567,20 @@ export function AdminProductsPage() {
         ]}
       />}
 
+      {!error && (
+        <div className="space-y-2">
+          <p className="text-sm text-text-muted" aria-live="polite">
+            {loading ? '' : `${pageInfo.totalElements.toLocaleString('vi-VN')} sản phẩm`}
+          </p>
+          <Pagination
+            page={filters.page}
+            totalPages={pageInfo.totalPages}
+            disabled={loading}
+            onChange={(page) => setFilters((current) => ({ ...current, page }))}
+          />
+        </div>
+      )}
+
       {editing && (
         <Modal title={editing.id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm'} onClose={() => setEditing(null)}>
           <form onSubmit={save} className="space-y-3">
@@ -501,10 +591,9 @@ export function AdminProductsPage() {
             <Field label="Danh mục">
               <select
                 required
-                // Danh mục tải xong sau khi mở form thì dựng lại để chọn đúng giá trị đang có.
-                key={categories.length ? 'ready' : 'loading'}
                 name="categoryId"
-                defaultValue={editing.categoryId ?? ''}
+                value={formCategoryId}
+                onChange={(event) => setFormCategoryId(event.target.value)}
                 className={inputClass}
               >
                 <option value="" disabled>
@@ -517,9 +606,14 @@ export function AdminProductsPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Thương hiệu">
-              <input name="brand" defaultValue={editing.brand ?? ''} className={inputClass} />
-            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Thương hiệu">
+                <input name="brand" maxLength={100} defaultValue={editing.brand ?? ''} className={inputClass} />
+              </Field>
+              <Field label="Màu">
+                <input name="color" maxLength={50} defaultValue={editing.color ?? ''} className={inputClass} />
+              </Field>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Giá bán (VND)">
                 <input
@@ -556,6 +650,13 @@ export function AdminProductsPage() {
             <Field label="Mô tả">
               <textarea name="description" rows="2" defaultValue={editing.description ?? ''} className={inputClass} />
             </Field>
+            <SpecFields
+              key={formCategory ?? 'none'}
+              category={formCategory}
+              oldCategory={editing.categoryCode}
+              specs={editing.specs}
+              inputClass={inputClass}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
                 Hủy
