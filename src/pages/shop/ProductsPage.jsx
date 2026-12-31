@@ -15,10 +15,12 @@ const CATEGORIES = [
 ]
 
 const SORT_OPTIONS = [
-  { value: 'featured', label: 'Mặc định' },
-  { value: 'price-asc', label: 'Giá thấp trước' },
-  { value: 'price-desc', label: 'Giá cao trước' },
-  { value: 'name-asc', label: 'Tên từ A tới Z' },
+  // Luôn gửi sortBy: mặc định của backend là createdAt, nhiều món trùng giờ tạo nên
+  // sang trang sau có món lặp lại và có món không bao giờ hiện.
+  { value: 'featured', label: 'Mặc định', api: { sortBy: 'id', sortDir: 'asc' } },
+  { value: 'price-asc', label: 'Giá thấp trước', api: { sortBy: 'price', sortDir: 'asc' } },
+  { value: 'price-desc', label: 'Giá cao trước', api: { sortBy: 'price', sortDir: 'desc' } },
+  { value: 'name-asc', label: 'Tên từ A tới Z', api: { sortBy: 'name', sortDir: 'asc' } },
 ]
 
 const ITEMS_PER_PAGE = 12
@@ -129,6 +131,8 @@ export function ProductsPage() {
   }
 
   useEffect(() => {
+    // Từ khóa không đổi thì thôi, nếu không trang đang xem bị đưa về 1.
+    if (searchQuery === debouncedQuery && searchQuery.trim() === urlKeyword.trim()) return
     const timer = setTimeout(() => {
       const trimmed = searchQuery.trim()
       setDebouncedQuery(searchQuery)
@@ -146,12 +150,13 @@ export function ProductsPage() {
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [searchQuery, urlKeyword, searchParams, setSearchParams])
+  }, [searchQuery, debouncedQuery, urlKeyword, searchParams, setSearchParams])
 
   const requestParams = useMemo(() => {
     const params = {
       page: currentPage - 1,
       size: ITEMS_PER_PAGE,
+      ...SORT_OPTIONS.find((option) => option.value === sortBy).api,
     }
     if (selectedCategory !== 'ALL') params.category = selectedCategory
     if (debouncedQuery.trim()) params.keyword = debouncedQuery.trim()
@@ -162,7 +167,7 @@ export function ProductsPage() {
     if (formFactor) params.formFactor = formFactor
     if (ramType) params.ramType = ramType
     return params
-  }, [selectedCategory, debouncedQuery, minPrice, maxPrice, socket, formFactor, ramType, color, currentPage])
+  }, [selectedCategory, debouncedQuery, minPrice, maxPrice, socket, formFactor, ramType, color, sortBy, currentPage])
   const requestKey = JSON.stringify(requestParams)
 
   // Kết quả gắn với requestKey: bộ lọc đổi thì requestKey khác => đang tải, không cần setLoading(true) trong effect.
@@ -170,9 +175,11 @@ export function ProductsPage() {
 
   // Lọc ngay trên danh sách linh kiện đã tải của phần ráp máy, hiện hết trong một trang, khi:
   // - bật "Chỉ hiện món vừa với máy đang ráp": cần xét toàn bộ linh kiện, API phân trang không lọc được;
+  // - lọc theo màu: GET /products không có tham số màu;
   // - backend chưa chạy: danh sách này là dữ liệu mẫu, vẫn xem được trang.
   const useFit = fitOnly && picked.length > 0
-  const useLocal = useFit || (catalog.source === 'demo' && Boolean(result.error))
+  const useColor = Boolean(color.trim()) && catalog.source === 'api'
+  const useLocal = useFit || useColor || (catalog.source === 'demo' && Boolean(result.error))
   const localItems = useMemo(
     () =>
       useLocal
@@ -221,21 +228,15 @@ export function ProductsPage() {
     }
   }, [requestKey])
 
+  // API đã sắp xếp trên toàn bộ kết quả, chỉ danh sách lọc tại chỗ mới cần sắp ở đây.
   const paginatedProducts = useMemo(() => {
+    if (!useLocal) return rawProducts
     const items = [...rawProducts]
-
-    if (sortBy === 'price-asc') {
-      items.sort((a, b) => Number(a.price) - Number(b.price))
-    } else if (sortBy === 'price-desc') {
-      items.sort((a, b) => Number(b.price) - Number(a.price))
-    } else if (sortBy === 'name-asc') {
-      items.sort((a, b) =>
-        String(a.name || '').localeCompare(String(b.name || ''), 'vi'),
-      )
-    }
-
+    if (sortBy === 'price-asc') items.sort((a, b) => Number(a.price) - Number(b.price))
+    if (sortBy === 'price-desc') items.sort((a, b) => Number(b.price) - Number(a.price))
+    if (sortBy === 'name-asc') items.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'))
     return items
-  }, [rawProducts, sortBy])
+  }, [rawProducts, sortBy, useLocal])
 
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages || page === currentPage) return
@@ -363,6 +364,14 @@ export function ProductsPage() {
         setFormFactor('')
         setCurrentPage(1)
         updateFilterParam('formFactor', '')
+      },
+    },
+    color.trim() && {
+      key: 'color',
+      label: `Màu: ${color.trim()}`,
+      onRemove: () => {
+        setColor('')
+        setCurrentPage(1)
       },
     },
     ramType && {
@@ -515,7 +524,14 @@ export function ProductsPage() {
             </div>
             <div className="field w-52">
               <label htmlFor="sortSelect">Sắp xếp</label>
-              <select id="sortSelect" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+              <select
+                id="sortSelect"
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(event.target.value)
+                  setCurrentPage(1)
+                }}
+              >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}

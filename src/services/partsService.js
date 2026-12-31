@@ -10,6 +10,8 @@ import { SLOTS } from '../utils/pcBuild'
 // Backend từ chối size trên 50 (lỗi 400), khi đó cả trang sẽ rơi về dữ liệu mẫu.
 const PAGE_SIZE = 50
 const MAX_PAGES = 20
+// Cần thứ tự cố định, nếu không các trang có thể lặp món này và sót món kia.
+const SORT = { sortBy: 'id', sortDir: 'asc' }
 
 const readJson = (url) =>
   fetch(url)
@@ -17,10 +19,10 @@ const readJson = (url) =>
     .catch(() => [])
 
 async function fetchFromApi() {
-  const first = unwrapPage(await catalogApi.getProducts({ page: 0, size: PAGE_SIZE }))
+  const first = unwrapPage(await catalogApi.getProducts({ page: 0, size: PAGE_SIZE, ...SORT }))
   const rest = await Promise.all(
     Array.from({ length: Math.min(first.totalPages, MAX_PAGES) - 1 }, (_, index) =>
-      catalogApi.getProducts({ page: index + 1, size: PAGE_SIZE }).then((data) => unwrapPage(data).items),
+      catalogApi.getProducts({ page: index + 1, size: PAGE_SIZE, ...SORT }).then((data) => unwrapPage(data).items),
     ),
   )
   return [first.items, ...rest].flat()
