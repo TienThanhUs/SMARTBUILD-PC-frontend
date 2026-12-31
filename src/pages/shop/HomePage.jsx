@@ -177,37 +177,26 @@ export function HomePage() {
           <Link to="/ai-builder">
             <img loading="lazy" src={artUrl('may-studio-45')} alt="" />
             <h3>Máy ráp sẵn</h3>
-            <p>Nói nhu cầu và ngân sách, chọn một trong các máy đã phối đủ 8 món.</p>
+            <p>Chọn máy đủ 8 món theo nhu cầu.</p>
           </Link>
           <Link to="/build">
             <img loading="lazy" src={artUrl('st1')} alt="" />
             <h3>Tự ráp từng món</h3>
-            <p>Chọn từng bộ phận, có gợi ý ở mỗi bước. Chỉ cần vài món cũng được.</p>
+            <p>Chọn từng bộ phận, có gợi ý.</p>
           </Link>
         </div>
       </section>
 
       {ready && (
         <section className="wrap section">
-          <div className="two">
-            <h2>VGA dài hơn case là không đóng được nắp</h2>
-            <p className="lead">
-              Mỗi case chỉ chứa card tới một độ dài nhất định. Chọn thử một cặp bên dưới. Khi ráp máy, trang tự kiểm tra
-              phép đo này cùng chân cắm CPU, loại RAM, cỡ bo, tản nhiệt và công suất nguồn.
-            </p>
-          </div>
+          <h2>VGA dài hơn case là không đóng được nắp</h2>
           <GpuRuler gpus={picker.bySlot.GPU} cases={picker.bySlot.CASE} />
         </section>
       )}
 
       {ready && (
         <section className="wrap section pt-0!">
-          <div className="two">
-            <h2>{catalog.parts.length} linh kiện trên kệ</h2>
-            <p className="lead">
-              Chọn một loại để xem giá và thông số. Trong mỗi loại, bạn có thể lọc riêng những món vừa với máy đang ráp.
-            </p>
-          </div>
+          <h2>{catalog.parts.length} linh kiện trên kệ</h2>
           <div className="bench">
             {SHELF.map(({ slot, image, size = '' }) => {
               const items = catalog.parts.filter((part) => part.slot === slot)

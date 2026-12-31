@@ -16,6 +16,7 @@ const INITIAL = {
   picks: {}, // loại linh kiện → id sản phẩm
   owned: [], // loại đã có sẵn, không tính tiền
   skipped: [], // loại không cần
+  compare: [], // id các món đang so sánh, cùng một loại
   budget: 30,
   purpose: 'game',
   look: { shell: '', light: '', cable: '' }, // rỗng = theo phối màu riêng của từng case

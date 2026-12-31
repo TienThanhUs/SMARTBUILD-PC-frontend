@@ -1,5 +1,4 @@
-// Lọc linh kiện ở phía trình duyệt với cùng tham số như GET /products.
-// Dùng khi cần lọc theo máy đang ráp, việc mà API phân trang không làm được.
+// Lọc linh kiện tại chỗ, cùng tham số như GET /products.
 import { toSlotKey } from './pcBuild.js'
 
 // Bỏ dấu tiếng Việt để "nguon" cũng tìm thấy "Nguồn".
@@ -22,8 +21,7 @@ export function matchesFilters(part, params) {
   return words.every((word) => text.includes(word)) && matchesColor(part, color)
 }
 
-// "Đen, trắng" là đen hoặc trắng. So theo cả từ để "đen" không khớp "Golden";
-// món chưa ghi màu thì tìm trong tên.
+// So theo cả từ để "đen" không khớp "Golden".
 function matchesColor(part, color) {
   const wanted = plainText(color).split(',').map((text) => text.trim()).filter(Boolean)
   if (!wanted.length) return true

@@ -18,7 +18,7 @@ export function SpecFields({ category, oldCategory, specs, inputClass }) {
       ) : (
         <>
           <p className="mb-3 text-xs text-text-muted">
-            Ô có dấu • dùng để kiểm tra tương thích khi khách ráp máy, nên điền đủ.
+            • Cần để kiểm tra tương thích
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (

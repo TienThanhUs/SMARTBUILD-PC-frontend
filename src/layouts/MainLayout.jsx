@@ -112,8 +112,7 @@ export function MainLayout() {
               </button>
             </nav>
             <p>
-              Hình và mô hình 3D minh họa theo loại linh kiện, không phải ảnh chụp từng sản phẩm. Số quạt trong hình
-              có thể nhiều hơn số quạt bán kèm case.
+              Hình 3D chỉ để minh họa, có thể khác sản phẩm thật.
             </p>
           </div>
         </footer>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { checkBuildCompatibility } from '../../api/aiBuilder'
+import { BuildPlan } from '../../components/BuildPlan'
 import { BuilderHeader } from '../../components/BuilderHeader'
 import { BuilderStage } from '../../components/BuilderStage'
 import { FormError } from '../../components/FormError'
@@ -62,6 +63,16 @@ export function CustomBuildPage() {
     setClash(null)
     setActive(slotKey)
     showStep()
+  }
+
+  const openSlot = (slotKey) => {
+    update({ skipped: without(skipped, slotKey) })
+    goTo(slotKey)
+  }
+  // Món đã chọn thì cuộn tới, chưa chọn thì mở bước chọn.
+  const showSlot = (slotKey) => {
+    if (!build[slotKey]) openSlot(slotKey)
+    else listRef.current?.querySelector(`[data-slot=${slotKey}]`)?.scrollIntoView({ block: 'center', behavior: scrollMode() })
   }
 
   const putIn = (parts) => {
@@ -148,13 +159,21 @@ export function CustomBuildPage() {
           <div className="bar">
             <div>
               <h2>Tự ráp từng món</h2>
-              <p className="muted" role="status">
-                {chosen.length ? `Đã chọn ${chosen.length} trên 8 món` : 'Bắt đầu từ CPU, hoặc chọn đúng món bạn cần'}
-              </p>
+              <p className="sr-only" role="status">Đã chọn {chosen.length} trên 8 món</p>
             </div>
             <BudgetField key={budget} budget={budget} onChange={(value) => update({ budget: value })} />
           </div>
 
+          {ready && (
+            <BuildPlan
+              build={build}
+              active={activeSlot}
+              skipped={skipped}
+              spent={toBuy.reduce((sum, part) => sum + part.price, 0)}
+              budget={budget}
+              onPick={showSlot}
+            />
+          )}
           {!ready && <p role="status">Đang tải linh kiện...</p>}
           {ready && (
             <div className="actions mt-0! mb-2 items-center">
@@ -222,10 +241,7 @@ export function CustomBuildPage() {
                   <button
                     type="button"
                     className="link"
-                    onClick={() => {
-                      update({ skipped: without(skipped, slot.key) })
-                      goTo(slot.key)
-                    }}
+                    onClick={() => openSlot(slot.key)}
                   >
                     Chọn<span className="sr-only"> {slot.name}</span>
                   </button>
@@ -236,15 +252,15 @@ export function CustomBuildPage() {
           })}
 
           {(checks.length > 0 || serverWarnings.length > 0) && (
-            <>
-              <h3 className="mt-8 text-lg">Kiểm tra lắp ghép</h3>
+            <details className="check-box" open={checks.some((item) => item.warn) || serverWarnings.length > 0}>
+              <summary>Kiểm tra lắp ghép: {checks.filter((item) => item.ok && !item.warn).length} mục đạt</summary>
               <ul className="checks">
                 {checks.map((item) => <CheckRow key={`${item.title}-${item.slots}`} item={item} />)}
                 {serverWarnings.map((text) => (
                   <CheckRow key={text} item={{ ok: true, warn: true, title: 'Máy chủ lưu ý', detail: text }} />
                 ))}
               </ul>
-            </>
+            </details>
           )}
 
           <FormError message={buyError} className="mt-4" />

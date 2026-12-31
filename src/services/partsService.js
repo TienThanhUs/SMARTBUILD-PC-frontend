@@ -3,14 +3,10 @@ import { unwrapPage } from '../types/store'
 import { DEMO_ID_PREFIX, indexSpecs, toPart } from '../utils/part'
 import { SLOTS } from '../utils/pcBuild'
 
-// Danh sách linh kiện dùng để ráp máy.
-// - Bình thường lấy từ backend (GET /products), có giá và tồn kho thật.
-// - Backend chưa chạy hoặc chưa đủ 8 loại linh kiện thì dùng file JSON mẫu để vẫn xem được giao diện (source = 'demo').
-//   Mã món mẫu có tiền tố "mau-" để không bao giờ trùng mã sản phẩm thật, nhờ vậy không thể mua nhầm.
-// Backend từ chối size trên 50 (lỗi 400), khi đó cả trang sẽ rơi về dữ liệu mẫu.
+// Lấy linh kiện từ backend, không được thì dùng file JSON mẫu (source = 'demo').
+// Backend chỉ nhận size tối đa 50.
 const PAGE_SIZE = 50
 const MAX_PAGES = 20
-// Cần thứ tự cố định, nếu không các trang có thể lặp món này và sót món kia.
 const SORT = { sortBy: 'id', sortDir: 'asc' }
 
 const readJson = (url) =>
