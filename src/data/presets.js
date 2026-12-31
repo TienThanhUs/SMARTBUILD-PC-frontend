@@ -1,16 +1,17 @@
 // Máy ráp sẵn: ngân sách (triệu), tên máy, mẫu case muốn dùng (theo thứ tự ưu tiên, mã trong utils/partArt).
 // Kho không có mẫu case đó thì lấy mẫu kế tiếp, hết danh sách thì để bộ chọn tự lấy case vừa tiền.
-// `poster` là ảnh hiện trong lúc chờ mô hình 3D.
+// `mix` là phối màu riêng thay cho màu gốc của case.
 const AIR903 = ['air903']
 const XR_WHITE = ['case_xrw', 'xr']
+const CUBI2 = ['cubi2', 'case_xrw', 'xr']
 const H9 = ['h9']
-const Y70 = ['y70', 'lan216']
+const Y70 = ['y70', 'h9']
 const LANCOOL = ['lan216']
 
 export const BUDGET_LEVELS = [
   { budget: 16, cases: AIR903 },
-  { budget: 20, cases: XR_WHITE },
-  { budget: 30, cases: H9 },
+  { budget: 20, cases: LANCOOL },
+  { budget: 30, cases: CUBI2, mix: { shell: 'trang', light: 'bien', cable: 'keo' } },
   { budget: 45, cases: Y70 },
 ]
 export const DEFAULT_LEVEL = 30
@@ -19,7 +20,7 @@ export const READY_SETS = {
   game: [
     { budget: 16, title: 'Game nhẹ, Full HD', cases: AIR903 },
     { budget: 20, title: 'Game Full HD', cases: XR_WHITE },
-    { budget: 30, title: 'Game nặng, 2K', cases: H9 },
+    { budget: 30, title: 'Game nặng, 2K', cases: CUBI2 },
     { budget: 45, title: 'Game nặng, 4K', cases: Y70 },
   ],
   studio: [

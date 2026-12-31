@@ -12,6 +12,7 @@ import { ProfilePage } from './pages/auth/ProfilePage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { AiBuilderPage } from './pages/shop/AiBuilderPage'
+import { ComparePage } from './pages/shop/ComparePage'
 import { CustomBuildPage } from './pages/shop/CustomBuildPage'
 import { CartPage } from './pages/shop/CartPage'
 import { CheckoutPage } from './pages/shop/CheckoutPage'
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/products', element: <ProductsPage /> },
       { path: '/products/:id', element: <ProductDetailPage /> },
+      { path: '/compare', element: <ComparePage /> },
       { path: '/ai-builder', element: <AiBuilderPage /> },
       { path: '/build', element: <CustomBuildPage /> },
       {

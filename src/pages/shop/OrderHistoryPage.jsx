@@ -6,7 +6,7 @@ import { OrderProgress } from '../../components/OrderProgress'
 import { OrderStage } from '../../components/OrderStage'
 import { artUrl } from '../../utils/partArt'
 import { formatDong } from '../../utils/pcBuild'
-import { ORDER_STATUS_LABELS, ORDER_STEPS, normalizeOrderStatus } from '../../utils/orderStatus'
+import { ORDER_STATUS_LABELS, ORDER_STEPS, normalizeOrder } from '../../utils/orderStatus'
 
 // Cùng bộ trạng thái với trang chi tiết đơn và Staff Portal (utils/orderStatus).
 const STATUSES = ['ALL', ...ORDER_STEPS, 'CANCELLED']
@@ -24,20 +24,6 @@ function extractOrders(data) {
   if (Array.isArray(data?.content)) return data.content
 
   return []
-}
-
-function normalizeOrder(raw) {
-  const id = raw.id ?? raw.orderId
-
-  return {
-    id,
-    orderCode: raw.orderCode ?? raw.code ?? id,
-    status: normalizeOrderStatus(raw.status) ?? String(raw.status ?? '').toUpperCase(),
-    createdAt: raw.createdAt ?? raw.orderDate ?? null,
-    totalAmount: Number(
-      raw.finalPrice ?? raw.finalAmount ?? raw.totalAmount ?? raw.total ?? 0
-    ),
-  }
 }
 
 export function OrderHistoryPage() {

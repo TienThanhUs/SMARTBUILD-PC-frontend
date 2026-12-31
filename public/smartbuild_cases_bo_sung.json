@@ -30,5 +30,21 @@
       "sidePanel": "Kính cường lực ba mặt",
       "includedFans": 0
     }
+  },
+  {
+    "id": 63,
+    "category": "Case",
+    "name": "Vỏ Case Xigmatek Cubi II Arctic",
+    "price": 1190000,
+    "image_url": "/pc/case_cubi2.webp",
+    "specs": {
+      "formFactor": "ATX Dual-Chamber Mid Tower",
+      "supportedMotherboards": ["E-ATX", "ATX", "Micro-ATX", "Mini-ITX"],
+      "maxGpuLengthMm": 370,
+      "maxCpuCoolerHeightMm": 165,
+      "radiatorSupportTop": "360mm",
+      "sidePanel": "Kính cường lực ba mặt",
+      "includedFans": 0
+    }
   }
 ]

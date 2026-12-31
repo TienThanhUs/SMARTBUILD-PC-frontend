@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { authApi } from '../../api/auth'
+import { orderApi } from '../../api/orders'
 import { useAuth } from '../../auth/AuthContext'
 import { ROLES } from '../../auth/roles'
 import { FormError } from '../../components/FormError'
+import { OrderProgress } from '../../components/OrderProgress'
+import { PcStage } from '../../components/PcStage'
+import { usePartsCatalog } from '../../context/StudioContext'
+import { ORDER_STATUS_LABELS, normalizeOrder } from '../../utils/orderStatus'
+import { artUrl } from '../../utils/partArt'
+import { formatDong, totalPrice } from '../../utils/pcBuild'
 
+const STAGE_OPTIONS = { fit: 1 }
 const ROLE_LABELS = { [ROLES.CUSTOMER]: 'Khách hàng', [ROLES.STAFF]: 'Nhân viên', [ROLES.ADMIN]: 'Quản trị' }
 
 export function ProfilePage() {
@@ -61,55 +69,102 @@ export function ProfilePage() {
   }
 
   const isCustomer = profile?.role === ROLES.CUSTOMER
-  const rows = [
-    ['Họ và tên', profile?.fullName],
-    ['Email', profile?.email],
-    ['Số điện thoại', profile?.phone],
-    ['Loại tài khoản', ROLE_LABELS[profile?.role] ?? profile?.role],
-  ]
+  const address = addresses.find((item) => item.isDefault) ?? addresses[0]
+
+  const person = (
+    <section className="me-box">
+      <h2>{profile?.fullName}</h2>
+      <p>{profile?.email}</p>
+      <p>{profile?.phone || 'Chưa có số điện thoại'}</p>
+      {!isCustomer && <p>{ROLE_LABELS[profile?.role] ?? profile?.role}</p>}
+    </section>
+  )
 
   return (
     <>
       <h1>Tài khoản</h1>
-      <div className="account">
-        <section>
-          <h2>Hồ sơ</h2>
-          <dl className="specs mt-4">
-            {rows.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value || 'Chưa có'}</dd>
+      {isCustomer ? (
+        <div className="me">
+          <div>
+            <MyBuild />
+            <LastOrder />
+          </div>
+          <div>
+            {person}
+            <section className="me-box">
+              <div className="me-head">
+                <h2>Giao tới</h2>
+                <Link to="/account/addresses" className="link">{address ? 'Sửa' : 'Thêm địa chỉ'}</Link>
               </div>
-            ))}
-          </dl>
-          {isCustomer && <Link to="/orders" className="link mt-3">Xem đơn hàng của tôi</Link>}
-        </section>
-
-        {isCustomer && (
-          <section>
-            <div className="bar">
-              <h2>Sổ địa chỉ</h2>
-              <Link to="/account/addresses" className="btn btn-line btn-small">Thêm hoặc sửa</Link>
-            </div>
-            {addresses.length === 0 ? (
-              <p className="lead">Lưu địa chỉ một lần, lần sau chỉ cần chọn khi thanh toán.</p>
-            ) : (
-              <ul className="addresses">
-                {addresses.map((address) => (
-                  <li key={address.id}>
-                    <div>
-                      <h3>{address.recipientName}</h3>
-                      <p>{address.phone}</p>
-                      <p>{[address.street, address.ward, address.district, address.city].filter(Boolean).join(', ')}</p>
-                      {address.isDefault && <p className="good">Địa chỉ mặc định</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </div>
+              {address ? (
+                <>
+                  <p>{address.recipientName}, {address.phone}</p>
+                  <p>{[address.street, address.ward, address.district, address.city].filter(Boolean).join(', ')}</p>
+                </>
+              ) : (
+                <p>Chưa có địa chỉ</p>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : (
+        <div className="me">{person}</div>
+      )}
     </>
+  )
+}
+
+function MyBuild() {
+  const { build, catalog } = usePartsCatalog()
+  const count = Object.keys(build).length
+
+  return (
+    <section className="me-rig">
+      <div className="me-pic">
+        {count ? <PcStage build={build} alt="Máy bạn đang ráp" poster="st0" options={STAGE_OPTIONS} /> : <img src={artUrl('st0')} alt="" />}
+      </div>
+      <div>
+        <h2>Máy đang ráp</h2>
+        <p className="price">
+          {catalog.status !== 'ready' ? 'Đang tải...' : count ? `${count} món, ${formatDong(totalPrice(build))}` : 'Chưa chọn món nào'}
+        </p>
+        <Link to="/build" className="btn">{count ? 'Mở máy' : 'Ráp máy'}</Link>
+      </div>
+    </section>
+  )
+}
+
+function LastOrder() {
+  const [state, setState] = useState({ status: 'loading' })
+
+  useEffect(() => {
+    let ignore = false
+    orderApi.getMyOrders({ page: 0, size: 1 }).then(
+      ({ items }) => !ignore && setState({ status: 'ready', order: items[0] && normalizeOrder(items[0]) }),
+      () => !ignore && setState({ status: 'error' }),
+    )
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  const { status, order } = state
+  return (
+    <section className="me-box">
+      <div className="me-head">
+        <h2>Đơn gần nhất</h2>
+        <Link to="/orders" className="link">Tất cả đơn</Link>
+      </div>
+      {order ? (
+        <>
+          <p>
+            <Link to={`/orders/${order.id}`} className="font-bold hover:underline">Đơn #{order.orderCode}</Link>, {formatDong(order.totalAmount)}
+          </p>
+          {order.status === 'CANCELLED' ? <p className="muted">{ORDER_STATUS_LABELS.CANCELLED}</p> : <OrderProgress status={order.status} />}
+        </>
+      ) : (
+        <p>{{ loading: 'Đang tải...', error: 'Chưa tải được đơn hàng', ready: 'Chưa có đơn nào' }[status]}</p>
+      )}
+    </section>
   )
 }

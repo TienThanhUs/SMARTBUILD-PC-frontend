@@ -1,20 +1,21 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { FormError } from '../../components/FormError'
-import { GpuRuler } from '../../components/GpuRuler'
 import { LookSwatches } from '../../components/LookSwatches'
 import { PartRows } from '../../components/PartRows'
 import { PcStage } from '../../components/PcStage'
 import { StageTools } from '../../components/StageTools'
 import { useToast } from '../../context/ToastContext'
 import { usePartsCatalog } from '../../context/StudioContext'
-import { BUDGET_LEVELS, DEFAULT_LEVEL } from '../../data/presets'
+import { BUDGET_LEVELS, DEFAULT_LEVEL, READY_SETS } from '../../data/presets'
 import { SAMPLE_BUILD } from '../../data/sampleBuild'
 import { useBuyParts } from '../../hooks/useBuyParts'
 import { artUrl, posterOf } from '../../utils/partArt'
-import { SLOT_BY_KEY, checkBuild, formatDong, formatTrieu, totalPrice } from '../../utils/pcBuild'
+import { SLOTS, checkBuild, formatDong, totalPrice } from '../../utils/pcBuild'
 
 const STAGE_OPTIONS = { sway: true, fit: 0.96 }
+const WAITING_BUILD = { ...SAMPLE_BUILD, CASE: { ...SAMPLE_BUILD.CASE, mix: BUDGET_LEVELS.find((item) => item.budget === DEFAULT_LEVEL).mix } }
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const DONE_LABEL = 'Xong máy, lên đèn'
 
 // Tên bước hiện cạnh thanh kéo, theo khối vừa lắp trong mô hình 3D.
@@ -25,22 +26,13 @@ const STEP_LABELS = {
   glass: 'Đậy kính hông', front: 'Gắn mặt trước', xong: DONE_LABEL,
 }
 
-const SHELF = [
-  { slot: 'GPU', image: 'gpu2w', size: 'is-wide' },
-  { slot: 'CASE', image: 'case_xr', size: 'is-tall' },
-  { slot: 'CPU', image: 'cpu_intel' },
-  { slot: 'MAINBOARD', image: 'board_atx' },
-  { slot: 'RAM', image: 'ram_silver' },
-  { slot: 'STORAGE', image: 'ssd_blue' },
-  { slot: 'COOLER', image: 'aio', size: 'is-wider' },
-  { slot: 'PSU', image: 'psu', size: 'is-medium' },
-]
+const SHELF_ART = {
+  CPU: 'cpu_intel', MAINBOARD: 'board_atx', RAM: 'ram_silver', COOLER: 'aio',
+  STORAGE: 'ssd_blue', GPU: 'gpu2w', PSU: 'psu', CASE: 'case_xr',
+}
 
-const JOURNEY = [
-  { image: 'st0', title: 'Chờ xác nhận', text: 'Cửa hàng nhận đơn. Lúc này bạn vẫn hủy được đơn.' },
-  { image: 'st1', title: 'Đang lắp ráp', text: 'Kỹ thuật viên ráp các món trong đơn vào case.' },
-  { image: 'st2', title: 'Đã giao', text: 'Bạn nhận máy và chấm sao từng linh kiện.' },
-]
+// Ảnh chụp sẵn của từng mức tiền, kho hết mẫu case đó thì lấy hình của case đang dùng.
+const shotOf = (item, name) => posterOf(item.build, item.cases, `${name}-${item.budget}`)
 
 // Phim lắp ráp tự chạy một lần cho mỗi lần mở trang web, không lặp lại khi quay về trang chủ.
 let introPlayed = false
@@ -48,7 +40,7 @@ let introPlayed = false
 export function HomePage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { catalog, preset, picker, budget: savedBudget, update, replaceBuild } = usePartsCatalog()
+  const { catalog, preset, level: wanted, look, update, replaceBuild } = usePartsCatalog()
   const { buy, buying, error } = useBuyParts()
   const stageRef = useRef(null)
   const [focus, setFocus] = useState(null)
@@ -57,10 +49,12 @@ export function HomePage() {
 
   const ready = catalog.status === 'ready'
   const levels = useMemo(
-    () => BUDGET_LEVELS.map((item) => ({ ...item, build: preset(item.budget, 'game', item.cases) })).filter((item) => item.build),
+    () => BUDGET_LEVELS.map((item) => {
+      const build = preset(item.budget, 'game', item.cases)
+      return { ...item, build: build && item.mix ? { ...build, CASE: { ...build.CASE, mix: item.mix } } : build }
+    }).filter((item) => item.build),
     [preset],
   )
-  const wanted = BUDGET_LEVELS.some((item) => item.budget === savedBudget) ? savedBudget : DEFAULT_LEVEL
   const current = levels.find((item) => item.budget === wanted) ?? levels.at(-1)
   const build = current?.build
   const money = current?.budget ?? wanted
@@ -75,18 +69,18 @@ export function HomePage() {
   }
   const chooseLevel = (budget) => {
     setExploded(false)
-    update({ budget })
+    update({ level: budget })
   }
   const openLevel = (item) => {
-    replaceBuild(item.build, { budget: item.budget, purpose: 'game' })
+    const chosen = Object.fromEntries(Object.entries(look).filter(([, color]) => color))
+    replaceBuild(item.build, { budget: item.budget, purpose: 'game', look: { ...look, ...item.mix, ...chosen } })
     navigate('/build')
   }
   const buyAll = async () => {
     if (await buy(Object.values(build))) toast('Đã thêm 8 món vào giỏ')
   }
   const introduce = () => {
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (introPlayed || still || window.scrollY > 200) return
+    if (introPlayed || reducedMotion() || window.scrollY > 200) return
     introPlayed = true
     stageRef.current?.play()
   }
@@ -97,7 +91,7 @@ export function HomePage() {
         <div className="hero-scene">
           <div className="hero-say">
             <h1>Có {money} triệu, ráp được máy này</h1>
-            <LookSwatches build={build ?? SAMPLE_BUILD} />
+            <LookSwatches build={build ?? WAITING_BUILD} />
           </div>
           <div className="hero-rig">
             {build && (
@@ -105,7 +99,7 @@ export function HomePage() {
                 ref={stageRef}
                 build={build}
                 alt="Máy đã lắp đủ 8 linh kiện"
-                poster={posterOf(build, BUDGET_LEVELS.find((item) => item.budget === money).cases, `may-game-${money}`)}
+                poster={shotOf(current, 'may-chu')}
                 options={STAGE_OPTIONS}
                 focus={focus}
                 onFocusSlot={setFocus}
@@ -127,7 +121,7 @@ export function HomePage() {
                 stageRef.current?.setAssembly(event.target.value / 100)
               }}
             />
-            <StageTools build={build ?? SAMPLE_BUILD} exploded={exploded} onPlay={play} onExplode={explode} />
+            <StageTools exploded={exploded} onPlay={play} onExplode={explode} />
           </div>
         </div>
 
@@ -171,105 +165,42 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="wrap section">
-        <h2>Hai cách để có một máy</h2>
-        <div className="ways">
-          <Link to="/ai-builder">
-            <img loading="lazy" src={artUrl('may-studio-45')} alt="" />
-            <h3>Máy ráp sẵn</h3>
-            <p>Nói nhu cầu và ngân sách, chọn một trong các máy đã phối đủ 8 món.</p>
-          </Link>
-          <Link to="/build">
-            <img loading="lazy" src={artUrl('st1')} alt="" />
-            <h3>Tự ráp từng món</h3>
-            <p>Chọn từng bộ phận, có gợi ý ở mỗi bước. Chỉ cần vài món cũng được.</p>
-          </Link>
-        </div>
-      </section>
-
-      {ready && (
+      {levels.length > 0 && (
         <section className="wrap section">
-          <div className="two">
-            <h2>VGA dài hơn case là không đóng được nắp</h2>
-            <p className="lead">
-              Mỗi case chỉ chứa card tới một độ dài nhất định. Chọn thử một cặp bên dưới. Khi ráp máy, trang tự kiểm tra
-              phép đo này cùng chân cắm CPU, loại RAM, cỡ bo, tản nhiệt và công suất nguồn.
-            </p>
-          </div>
-          <GpuRuler gpus={picker.bySlot.GPU} cases={picker.bySlot.CASE} />
-        </section>
-      )}
-
-      {ready && (
-        <section className="wrap section pt-0!">
-          <div className="two">
-            <h2>{catalog.parts.length} linh kiện trên kệ</h2>
-            <p className="lead">
-              Chọn một loại để xem giá và thông số. Trong mỗi loại, bạn có thể lọc riêng những món vừa với máy đang ráp.
-            </p>
-          </div>
-          <div className="bench">
-            {SHELF.map(({ slot, image, size = '' }) => {
-              const items = catalog.parts.filter((part) => part.slot === slot)
-              if (!items.length) return null
-              return (
-                <Link key={slot} to={`/products?category=${slot}`} className={size}>
-                  <b>
-                    {SLOT_BY_KEY[slot].name}
-                    <small>{items.length} món, từ {formatTrieu(Math.min(...items.map((part) => part.price)))}</small>
-                  </b>
-                  <img loading="lazy" src={artUrl(image)} alt="" />
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {levels.length > 1 && (
-        <section className="wrap section">
-          <h2>Thêm tiền thì máy khác gì?</h2>
-          <table className="levels">
-            <thead>
-              <tr>
-                <th scope="col">Ngân sách</th>
-                <th scope="col">CPU</th>
-                <th scope="col">VGA</th>
-                <th scope="col">RAM</th>
-                <th scope="col"><span className="sr-only">Mở cấu hình</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {levels.map((item) => (
-                <tr key={item.budget}>
-                  <th scope="row">{item.budget} triệu</th>
-                  <td>{item.build.CPU.shortName}</td>
-                  <td>{item.build.GPU.specs.chipset ?? item.build.GPU.shortName}, {item.build.GPU.specs.vramGb} GB</td>
-                  <td>{item.build.RAM.specs.capacityGb} GB {item.build.RAM.specs.ramType}</td>
-                  <td>
-                    <button type="button" className="link" onClick={() => openLevel(item)}>
-                      Mở cấu hình<span className="sr-only"> {item.budget} triệu</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section className="journey section">
-        <div className="wrap">
-          <h2>Đặt xong, theo dõi máy qua ba bước</h2>
-          <ol>
-            {JOURNEY.map((step) => (
-              <li key={step.image}>
-                <img loading="lazy" src={artUrl(step.image)} alt="" />
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
+          <h2>Chọn máy theo số tiền</h2>
+          <ul className="levels">
+            {levels.map((item) => (
+              <li key={item.budget}>
+                <img loading="lazy" src={artUrl(shotOf(item, 'muc'))} alt="" />
+                <h3>{item.budget} triệu</h3>
+                <p>{READY_SETS.game.find((set) => set.budget === item.budget)?.title}</p>
+                <p>{item.build.CPU.shortName}</p>
+                <p>{item.build.GPU.specs.chipset ?? item.build.GPU.shortName} {item.build.GPU.specs.vramGb} GB</p>
+                <button
+                  type="button"
+                  className={`btn ${item.budget === money ? '' : 'btn-line'}`}
+                  onClick={() => {
+                    chooseLevel(item.budget)
+                    window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+                  }}
+                >
+                  Xem máy<span className="sr-only"> {item.budget} triệu</span>
+                </button>
               </li>
             ))}
-          </ol>
+          </ul>
+        </section>
+      )}
+
+      <section className="wrap section pt-0!">
+        <h2>Mua lẻ từng món</h2>
+        <div className="shelf">
+          {SLOTS.map((slot) => (
+            <Link key={slot.key} to={`/products?category=${slot.key}`}>
+              <img loading="lazy" src={artUrl(SHELF_ART[slot.key])} alt="" />
+              {slot.name}
+            </Link>
+          ))}
         </div>
       </section>
     </>

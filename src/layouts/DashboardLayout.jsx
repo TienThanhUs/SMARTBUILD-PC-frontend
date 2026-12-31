@@ -20,7 +20,7 @@ const ADMIN_ITEMS = [
 
 const linkClass = ({ isActive }) =>
   `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-brand-600 text-on-brand' : 'text-slate-200 hover:bg-white/10 hover:text-white'
+    isActive ? 'bg-white text-black' : 'text-slate-200 hover:bg-white/10 hover:text-white'
   }`
 
 function SidebarGroup({ title, items }) {

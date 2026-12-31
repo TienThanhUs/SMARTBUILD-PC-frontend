@@ -21,6 +21,8 @@ const UNITS = {
   radiatorSizeMm: 'mm', fanRpm: 'vòng/phút', noiseLevelDb: 'dB', maxTdpSupport: 'W',
 }
 
+export const specLabel = (key) => (UNITS[key] ? `${LABELS[key] ?? key} (${UNITS[key]})` : LABELS[key] ?? key)
+
 function formatValue(value) {
   if (typeof value === 'boolean') return value ? 'Có' : 'Không'
   if (typeof value === 'number') return value.toLocaleString('vi-VN')
@@ -31,12 +33,16 @@ function formatValue(value) {
   return String(value)
 }
 
+export const specName = (key) => LABELS[key] ?? key
+
+export function formatSpec(key, value) {
+  if (value === null || value === undefined || value === '') return '—'
+  return formatValue(value) + (UNITS[key] && typeof value === 'number' ? ` ${UNITS[key]}` : '')
+}
+
 // Trả về [[tên, giá trị]]. Thông số chưa có tên tiếng Việt (quản trị tự thêm) vẫn hiện với tên gốc.
 export function specRows(specs) {
   return Object.entries(specs ?? {})
     .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([key, value]) => {
-      const unit = UNITS[key] && typeof value === 'number' ? ` ${UNITS[key]}` : ''
-      return [LABELS[key] ?? key, formatValue(value) + unit]
-    })
+    .map(([key, value]) => [specName(key), formatSpec(key, value)])
 }

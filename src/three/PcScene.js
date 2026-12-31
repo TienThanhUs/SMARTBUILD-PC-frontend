@@ -29,7 +29,7 @@ const PLAN0 = [
   ['glass', V(-3.6, 0, 3.8), 'CASE'],
   ['front', V(3.4, 0, 0.4), 'CASE'],
 ]
-// bảy thùng máy, kích thước thật (đơn vị 100 mm): D dài, W ngang, H cao. fans: quạt trước / quạt sau có đèn không
+// các thùng máy, kích thước thật (đơn vị 100 mm): D dài, W ngang, H cao. fans: quạt trước / quạt sau có đèn không
 export const CASES = {
   air100: { D: 4.05, W: 2.1, H: 4.25, ft: 0.14, fans: [1, 1] },
   air903: { D: 4.78, W: 2.3, H: 4.93, ft: 0.2, fans: [1, 1] },
@@ -39,12 +39,13 @@ export const CASES = {
   lan216: { D: 4.81, W: 2.35, H: 4.92, ft: 0.2, fans: [1, 1] },
   h9: { D: 5.06, W: 3.15, H: 4.81, ft: 0.13, fans: [1, 1], white: 1 },
   y70: { D: 4.7, W: 3.2, H: 4.7, ft: 0.13, fans: [1, 1], white: 1, up: 1 },
+  cubi2: { D: 4.5, W: 2.9, H: 4.5, ft: 0.12, fans: [1, 1], white: 1 },
 }
 const OWN = /^(case|glass|front|ffan|rfan)_/,
   base = (n) => n.replace(/_.*/, '')
 const PLAN = PLAN0.flatMap(([n, o, k]) =>
   /^(glass|front|ffan|rfan)$/.test(n)
-    ? Object.keys(CASES).map((c) => [n + '_' + c, /^(xr|h9|y70)$/.test(c) && n === 'ffan' ? V(2.3, 0.1, 1.4) : o, k])
+    ? Object.keys(CASES).map((c) => [n + '_' + c, /^(xr|h9|y70|cubi2)$/.test(c) && n === 'ffan' ? V(2.3, 0.1, 1.4) : o, k])
     : [[n, o, k]],
 )
 // Vỏ và dây chuyển ba màu theo vị trí, mép nghiêng ánh lên màu thứ ba như sơn đổi màu. dark: vỏ tối.
@@ -513,8 +514,8 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
     for (const n in this.parts) if (OWN.test(n)) this.parts[n].want = n.endsWith('_' + kc)
     // gốc mô hình là góc trên phía sau, nên thùng cao thấp dài ngắn thì dời cả máy cho chạm bàn và nằm giữa
     this.soft.scale.set(C.D * 1.62, C.W * 1.75, 1)
-    const dual = kc === 'h9' || kc === 'y70',
-      y1 = dual ? 1.55 : 0.83
+    const dual = /^(h9|y70|cubi2)$/.test(kc),
+      y1 = kc === 'cubi2' ? 1.5 : dual ? 1.55 : 0.83
     this.root.position.set(2.35 - C.D / 2, C.H - 4.55, y1 - C.W / 2)
     const psu = this.parts.psu
     if (dual) {
@@ -526,6 +527,11 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
       psu.q.setFromEuler(new THREE.Euler(Math.PI, 0, 0))
       psu.off = V(-1.2, -0.2, 3.4)
     }
+    // góc vát của Cubi II hẹp nên tản nước lùi vào trong một chút
+    const aio = this.parts.aio
+    aio.b0 ||= aio.base.clone()
+    aio.base.copy(aio.b0)
+    if (kc === 'cubi2') aio.base.add(V(-0.07, 0, -0.07))
     // HYTE Y70: VGA dựng đứng sát kính, quạt quay ra ngoài
     for (const n of ['gpu2', 'gpu3']) {
       const p = this.parts[n]

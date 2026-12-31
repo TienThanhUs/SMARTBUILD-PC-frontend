@@ -1,11 +1,10 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { ROLES } from '../auth/roles'
 import { AccountMenu } from '../components/AccountMenu'
 import { CartNavLink } from '../components/CartNavLink'
-import { SearchIcon } from '../components/Icons'
 import { Logo } from '../components/Logo'
+import { SearchBox } from '../components/SearchBox'
 import { useStudio } from '../context/StudioContext'
 import { ToastProvider } from '../context/ToastContext'
 import { DEMO_MESSAGE } from '../utils/part'
@@ -18,48 +17,6 @@ const NAV_ITEMS = [
 ]
 
 const topLink = (active) => `top-link ${active ? 'is-active' : ''}`
-
-function SearchForm() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [searchParams] = useSearchParams()
-  const onProducts = location.pathname === '/products'
-  const urlKeyword = onProducts ? (searchParams.get('keyword') ?? searchParams.get('q') ?? '') : ''
-  const [keyword, setKeyword] = useState(urlKeyword)
-
-  // Từ khóa trên URL đổi (sang trang khác, bấm xóa ở trang linh kiện) thì cập nhật ô tìm kiếm.
-  const [prevUrlKeyword, setPrevUrlKeyword] = useState(urlKeyword)
-  if (prevUrlKeyword !== urlKeyword) {
-    setPrevUrlKeyword(urlKeyword)
-    setKeyword(urlKeyword)
-  }
-
-  const submit = (event) => {
-    event.preventDefault()
-    const next = onProducts ? new URLSearchParams(searchParams) : new URLSearchParams()
-    next.delete('q')
-    if (keyword.trim()) next.set('keyword', keyword.trim())
-    else next.delete('keyword')
-    const query = next.toString()
-    navigate(query ? `/products?${query}` : '/products')
-  }
-
-  return (
-    <form role="search" onSubmit={submit} className="top-find">
-      <input
-        type="search"
-        aria-label="Tìm kiếm linh kiện"
-        value={keyword}
-        onChange={(event) => setKeyword(event.target.value)}
-        placeholder="Tìm RTX 4060, i5-12400F, DDR5"
-        autoComplete="off"
-      />
-      <button type="submit" aria-label="Tìm">
-        <SearchIcon className="size-5" />
-      </button>
-    </form>
-  )
-}
 
 export function MainLayout() {
   const location = useLocation()
@@ -85,7 +42,7 @@ export function MainLayout() {
               </NavLink>
             ))}
           </nav>
-          <SearchForm />
+          <SearchBox />
           <div className="top-tools flex shrink-0 items-center gap-3 sm:gap-4">
             <AccountMenu />
             <CartNavLink className={({ isActive }) => topLink(isActive)} />
@@ -112,8 +69,7 @@ export function MainLayout() {
               </button>
             </nav>
             <p>
-              Hình và mô hình 3D minh họa theo loại linh kiện, không phải ảnh chụp từng sản phẩm. Số quạt trong hình
-              có thể nhiều hơn số quạt bán kèm case.
+              Hình 3D chỉ để minh họa, có thể khác sản phẩm thật.
             </p>
           </div>
         </footer>

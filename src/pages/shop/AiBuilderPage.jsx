@@ -177,7 +177,7 @@ export function AiBuilderPage() {
         />
 
         <div className="show-tools">
-          <StageTools build={shown} exploded={exploded} onPlay={play} onExplode={explode} />
+          <StageTools exploded={exploded} onPlay={play} onExplode={explode} />
           <LookSwatches build={shown} />
         </div>
 

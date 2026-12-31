@@ -19,12 +19,12 @@
   --color-text-secondary: #393939;
   --color-text-muted: #525252;
 
-  /* Xanh đậm chỉ dành cho nút và liên kết */
-  --color-brand-50: #edf5ff;
-  --color-brand-100: #d0e2ff;
-  --color-brand-500: #4589ff;
-  --color-brand-600: #0f62fe;
-  --color-brand-700: #0043ce;
+  /* Màu của nút và liên kết */
+  --color-brand-50: #f4f4f4;
+  --color-brand-100: #e4e5e8;
+  --color-brand-500: #6b6e76;
+  --color-brand-600: #1b1c20;
+  --color-brand-700: #000000;
   --color-on-brand: #ffffff;
 
   /* Ngữ nghĩa trạng thái */
@@ -60,9 +60,17 @@
 /* "Tắt đèn phòng": StudioContext đặt data-theme="dark" trên <html>, mọi lớp màu tự đổi theo. */
 :root {
   color-scheme: light;
+  --fill: #1b1c20; /* nền nút chính, đi với chữ --on-fill */
+  --fill-hover: #3f4249;
+  --on-fill: #ffffff;
+  --mark: #1b1c20; /* thanh tiến độ, viền đang chọn, nút kéo */
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --fill: #f4f4f4;
+  --fill-hover: #d0d1d4;
+  --on-fill: #161616;
+  --mark: #f4f4f4;
   --color-bg: #161616;
   --color-surface: #161616;
   --color-surface-muted: #262626;
@@ -73,12 +81,12 @@
   --color-ink: #f4f4f4;
   --color-text-secondary: #e0e0e0;
   --color-text-muted: #c6c6c6;
-  --color-brand-50: #001d6c;
-  --color-brand-100: #002d9c;
-  --color-brand-500: #4589ff;
-  --color-brand-600: #78a9ff;
-  --color-brand-700: #a6c8ff;
-  --color-on-brand: #001141;
+  --color-brand-50: #262626;
+  --color-brand-100: #393939;
+  --color-brand-500: #a8a8a8;
+  --color-brand-600: #f4f4f4;
+  --color-brand-700: #ffffff;
+  --color-on-brand: #161616;
   --color-success-bg: #022d0d;
   --color-success-border: #198038;
   --color-success-text: #42be65;
@@ -133,7 +141,10 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-600 px-5 py-2.5 text-sm font-medium text-on-brand transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60;
+    background: var(--fill);
+    color: var(--on-fill);
+    &:hover:enabled, &:is(a):hover { background: var(--fill-hover); }
   }
   .btn-secondary {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-border-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60;

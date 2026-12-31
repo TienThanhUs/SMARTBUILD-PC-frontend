@@ -1,13 +1,15 @@
 /* oxlint-disable react/only-export-components */
 // Trạng thái dùng chung của phần ráp máy: danh sách linh kiện, máy đang ráp, màu thùng máy, đèn phòng.
-// Lưu vào localStorage để tải lại trang không mất máy đang ráp. Giỏ hàng vẫn do CartContext và backend quản lý.
+// Máy đang ráp lưu ở localStorage. Mức tiền trang chủ, màu và đèn phòng chỉ nhớ tới khi đóng trang. Giỏ hàng vẫn do CartContext và backend quản lý.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { DEFAULT_LEVEL } from '../data/presets'
 import { loadParts } from '../services/partsService'
 import { artOf, caseModelOf } from '../utils/partArt'
 import { PURPOSES, createPicker } from '../utils/pcBuild'
 
 const StudioContext = createContext(null)
-const STORAGE_KEY = 'sbpc.studio.v1'
+const STORAGE_KEY = 'sbpc.studio.v2'
+const VISIT_KEYS = ['level', 'look', 'dark']
 
 export const MIN_BUDGET = 14
 export const MAX_BUDGET = 80
@@ -16,16 +18,25 @@ const INITIAL = {
   picks: {}, // loại linh kiện → id sản phẩm
   owned: [], // loại đã có sẵn, không tính tiền
   skipped: [], // loại không cần
+  compare: [], // id các món đang so sánh, cùng một loại
   budget: 30,
+  level: DEFAULT_LEVEL, // mức tiền đang xem ở trang chủ
   purpose: 'game',
   look: { shell: '', light: '', cable: '' }, // rỗng = theo phối màu riêng của từng case
   dark: false,
 }
 
+const splitVisit = (state) => {
+  const isVisit = ([key]) => VISIT_KEYS.includes(key)
+  const entries = Object.entries(state)
+  return [Object.fromEntries(entries.filter((item) => !isVisit(item))), Object.fromEntries(entries.filter(isVisit))]
+}
+
 function readSaved() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {}
-    const next = { ...INITIAL, ...saved, look: { ...INITIAL.look, ...saved.look } }
+    const [kept] = splitVisit(JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {})
+    const visit = JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {}
+    const next = { ...INITIAL, ...kept, ...visit, look: { ...INITIAL.look, ...visit.look } }
     if (!PURPOSES[next.purpose]) next.purpose = INITIAL.purpose
     return next
   } catch {
@@ -42,7 +53,9 @@ export function StudioProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+      const [kept, visit] = splitVisit(saved)
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(kept))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visit))
     } catch {
       // Chế độ riêng tư không cho lưu: bỏ qua, chỉ mất phần nhớ giữa các lần mở trang.
     }

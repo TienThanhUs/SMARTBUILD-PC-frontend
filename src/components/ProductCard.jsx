@@ -18,7 +18,7 @@ function FitNote({ part }) {
   return problem ? <p className="fit bad">{problem.detail}</p> : null
 }
 
-export function ProductCard({ product }) {
+export function ProductCard({ product, compared = false, onCompare }) {
   const { id, price, stockQuantity, status } = product
   const part = toCardPart(product)
   const inStock =
@@ -75,7 +75,7 @@ export function ProductCard({ product }) {
     : { idle: 'Thêm vào giỏ', error: 'Thêm vào giỏ', adding: 'Đang thêm...', added: 'Đã thêm' }[cartState]
 
   return (
-    <article className="good-card">
+    <article className={`good-card ${compared ? 'is-compared' : ''}`}>
       <Link to={`/products/${id}`} tabIndex={-1} aria-hidden="true">
         <PartPicture part={part} />
       </Link>
@@ -84,6 +84,12 @@ export function ProductCard({ product }) {
       </h3>
       <p className="muted">{specLine(part)}</p>
       <FitNote part={part} />
+      {onCompare && (
+        <label className="compare-tick">
+          <input type="checkbox" checked={compared} onChange={() => onCompare(part)} />
+          So sánh<span className="sr-only"> {part.shortName}</span>
+        </label>
+      )}
 
       <div className="buy">
         <span className="price">{formatDong(price)}</span>

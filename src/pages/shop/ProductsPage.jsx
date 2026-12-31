@@ -1,12 +1,16 @@
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { catalogApi } from '../../api/catalog'
 import { unwrapPage } from '../../types/store'
 import { usePartsCatalog } from '../../context/StudioContext'
 import { SLOTS, SLOT_BY_KEY, conflictsOf, toSlotKey } from '../../utils/pcBuild'
+import { toggleCompare } from '../../utils/compare'
 import { matchesFilters } from '../../utils/partFilter'
+import { ChoiceButtons } from '../../components/ChoiceButtons'
+import { CompareTray } from '../../components/CompareTray'
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from '../../components/Icons'
+import { PriceRange } from '../../components/PriceRange'
 import { ProductCard, ProductCardSkeleton } from '../../components/ProductCard'
 
 const CATEGORIES = [
@@ -15,10 +19,11 @@ const CATEGORIES = [
 ]
 
 const SORT_OPTIONS = [
-  { value: 'featured', label: 'Mặc định' },
-  { value: 'price-asc', label: 'Giá thấp trước' },
-  { value: 'price-desc', label: 'Giá cao trước' },
-  { value: 'name-asc', label: 'Tên từ A tới Z' },
+  // Phải gửi sortBy, không thì các trang bị lặp và sót món.
+  { value: 'featured', label: 'Mặc định', api: { sortBy: 'id', sortDir: 'asc' } },
+  { value: 'price-asc', label: 'Giá thấp trước', api: { sortBy: 'price', sortDir: 'asc' } },
+  { value: 'price-desc', label: 'Giá cao trước', api: { sortBy: 'price', sortDir: 'desc' } },
+  { value: 'name-asc', label: 'Tên từ A tới Z', api: { sortBy: 'name', sortDir: 'asc' } },
 ]
 
 const ITEMS_PER_PAGE = 12
@@ -31,19 +36,13 @@ const SPEC_FILTERS_BY_CATEGORY = {
   RAM: ['ramType'],
 }
 
-const SPEC_FILTER_CONFIG = {
-  socket: {
-    label: 'Socket',
-    options: ['LGA1700', 'AM4', 'AM5'],
-  },
-  formFactor: {
-    label: 'Form factor',
-    options: ['Micro-ATX', 'ATX'],
-  },
-  ramType: {
-    label: 'Loại RAM',
-    options: ['DDR4', 'DDR5'],
-  },
+const SPEC_FILTER_LABELS = { socket: 'Socket', formFactor: 'Cỡ bo', ramType: 'Loại RAM' }
+const COLOR_DOTS = { Đen: '#17181d', Trắng: '#fff', Bạc: 'linear-gradient(135deg, #fff, #aeb7c6)' }
+
+const countBy = (parts, read) => {
+  const counts = {}
+  for (const value of parts.map(read)) if (value) counts[value] = (counts[value] ?? 0) + 1
+  return counts
 }
 
 export function ProductsPage() {
@@ -64,13 +63,19 @@ export function ProductsPage() {
   const [socket, setSocket] = useState(searchParams.get('socket') || '')
   const [formFactor, setFormFactor] = useState(searchParams.get('formFactor') || '')
   const [ramType, setRamType] = useState(searchParams.get('ramType') || '')
-  const [color, setColor] = useState('')
+  const [color, setColor] = useState(searchParams.get('color') || '')
   const [fitOnly, setFitOnly] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
 
   const listTopRef = useRef(null)
-  const { catalog, build } = usePartsCatalog()
+  const { catalog, build, byId, compare, update } = usePartsCatalog()
   const picked = Object.values(build)
+  const pool = useMemo(
+    () => catalog.parts.filter((part) => selectedCategory === 'ALL' || part.slot === toSlotKey(selectedCategory)),
+    [catalog.parts, selectedCategory],
+  )
+  const comparing = compare.map((id) => byId.get(String(id))).filter(Boolean)
+  const handleCompare = (part) => update({ compare: toggleCompare(comparing, part).map((item) => item.id) })
 
   useEffect(() => {
     let active = true
@@ -106,8 +111,7 @@ export function ProductsPage() {
     }
   }, [])
 
-  // URL đổi (bấm link danh mục ở header, tìm từ ô search trên header...) thì đồng bộ lại state.
-  // Cập nhật ngay trong lúc render thay vì dùng effect để tránh render thừa.
+  // URL đổi thì đồng bộ lại state.
   const [prevUrlCategory, setPrevUrlCategory] = useState(urlCategory)
   if (prevUrlCategory !== urlCategory) {
     setPrevUrlCategory(urlCategory)
@@ -129,6 +133,8 @@ export function ProductsPage() {
   }
 
   useEffect(() => {
+    // Từ khóa không đổi thì thôi, nếu không trang đang xem bị đưa về 1.
+    if (searchQuery === debouncedQuery && searchQuery.trim() === urlKeyword.trim()) return
     const timer = setTimeout(() => {
       const trimmed = searchQuery.trim()
       setDebouncedQuery(searchQuery)
@@ -146,12 +152,13 @@ export function ProductsPage() {
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [searchQuery, urlKeyword, searchParams, setSearchParams])
+  }, [searchQuery, debouncedQuery, urlKeyword, searchParams, setSearchParams])
 
   const requestParams = useMemo(() => {
     const params = {
       page: currentPage - 1,
       size: ITEMS_PER_PAGE,
+      ...SORT_OPTIONS.find((option) => option.value === sortBy).api,
     }
     if (selectedCategory !== 'ALL') params.category = selectedCategory
     if (debouncedQuery.trim()) params.keyword = debouncedQuery.trim()
@@ -162,17 +169,16 @@ export function ProductsPage() {
     if (formFactor) params.formFactor = formFactor
     if (ramType) params.ramType = ramType
     return params
-  }, [selectedCategory, debouncedQuery, minPrice, maxPrice, socket, formFactor, ramType, color, currentPage])
+  }, [selectedCategory, debouncedQuery, minPrice, maxPrice, socket, formFactor, ramType, color, sortBy, currentPage])
   const requestKey = JSON.stringify(requestParams)
 
-  // Kết quả gắn với requestKey: bộ lọc đổi thì requestKey khác => đang tải, không cần setLoading(true) trong effect.
+  // result.key khác requestKey nghĩa là đang tải.
   const [result, setResult] = useState({ key: null, items: [], totalPages: 1, totalElements: 0, error: '' })
 
-  // Lọc ngay trên danh sách linh kiện đã tải của phần ráp máy, hiện hết trong một trang, khi:
-  // - bật "Chỉ hiện món vừa với máy đang ráp": cần xét toàn bộ linh kiện, API phân trang không lọc được;
-  // - backend chưa chạy: danh sách này là dữ liệu mẫu, vẫn xem được trang.
+  // API không lọc được theo màu và theo máy đang ráp, nên lọc tại chỗ.
   const useFit = fitOnly && picked.length > 0
-  const useLocal = useFit || (catalog.source === 'demo' && Boolean(result.error))
+  const useColor = Boolean(color.trim()) && catalog.source === 'api'
+  const useLocal = useFit || useColor || (catalog.source === 'demo' && Boolean(result.error))
   const localItems = useMemo(
     () =>
       useLocal
@@ -222,20 +228,13 @@ export function ProductsPage() {
   }, [requestKey])
 
   const paginatedProducts = useMemo(() => {
+    if (!useLocal) return rawProducts
     const items = [...rawProducts]
-
-    if (sortBy === 'price-asc') {
-      items.sort((a, b) => Number(a.price) - Number(b.price))
-    } else if (sortBy === 'price-desc') {
-      items.sort((a, b) => Number(b.price) - Number(a.price))
-    } else if (sortBy === 'name-asc') {
-      items.sort((a, b) =>
-        String(a.name || '').localeCompare(String(b.name || ''), 'vi'),
-      )
-    }
-
+    if (sortBy === 'price-asc') items.sort((a, b) => Number(a.price) - Number(b.price))
+    if (sortBy === 'price-desc') items.sort((a, b) => Number(b.price) - Number(a.price))
+    if (sortBy === 'name-asc') items.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'))
     return items
-  }, [rawProducts, sortBy])
+  }, [rawProducts, sortBy, useLocal])
 
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages || page === currentPage) return
@@ -247,15 +246,27 @@ export function ProductsPage() {
     })
   }
 
-  const updateFilterParam = (key, value) => {
-    const next = new URLSearchParams(searchParams)
-    if (value) {
-      next.set(key, value)
-    } else {
-      next.delete(key)
-    }
-    setSearchParams(next, { replace: true })
-  }
+  const updateFilterParams = useCallback(
+    (values) => {
+      const next = new URLSearchParams(searchParams)
+      for (const [key, value] of Object.entries(values)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
+
+  const handlePrice = useCallback(
+    ({ min, max }) => {
+      setMinPrice(min)
+      setMaxPrice(max)
+      setCurrentPage(1)
+      updateFilterParams({ minPrice: min, maxPrice: max })
+    },
+    [updateFilterParams],
+  )
 
   const handleSelectCategory = (key) => {
     setSelectedCategory(key)
@@ -313,68 +324,13 @@ export function ProductsPage() {
   const activeCategoryLabel =
     categories.find((c) => c.key === selectedCategory)?.label || selectedCategory
 
-  const activeFilterChips = [
-    selectedCategory !== 'ALL' && {
-      key: 'category',
-      label: `Danh mục: ${activeCategoryLabel}`,
-      onRemove: () => handleSelectCategory('ALL'),
-    },
-    debouncedQuery.trim() && {
-      key: 'keyword',
-      label: `Từ khóa: ${debouncedQuery.trim()}`,
-      onRemove: () => {
-        setSearchQuery('')
-        setDebouncedQuery('')
-        setCurrentPage(1)
-        updateFilterParam('keyword', '')
-      },
-    },
-    minPrice !== '' && {
-      key: 'minPrice',
-      label: `Giá từ: ${Number(minPrice).toLocaleString('vi-VN')}đ`,
-      onRemove: () => {
-        setMinPrice('')
-        setCurrentPage(1)
-        updateFilterParam('minPrice', '')
-      },
-    },
-    maxPrice !== '' && {
-      key: 'maxPrice',
-      label: `Giá đến: ${Number(maxPrice).toLocaleString('vi-VN')}đ`,
-      onRemove: () => {
-        setMaxPrice('')
-        setCurrentPage(1)
-        updateFilterParam('maxPrice', '')
-      },
-    },
-    socket && {
-      key: 'socket',
-      label: `Socket: ${socket}`,
-      onRemove: () => {
-        setSocket('')
-        setCurrentPage(1)
-        updateFilterParam('socket', '')
-      },
-    },
-    formFactor && {
-      key: 'formFactor',
-      label: `Form factor: ${formFactor}`,
-      onRemove: () => {
-        setFormFactor('')
-        setCurrentPage(1)
-        updateFilterParam('formFactor', '')
-      },
-    },
-    ramType && {
-      key: 'ramType',
-      label: `Loại RAM: ${ramType}`,
-      onRemove: () => {
-        setRamType('')
-        setCurrentPage(1)
-        updateFilterParam('ramType', '')
-      },
-    },
-  ].filter(Boolean)
+  const filterCount = [minPrice !== '' || maxPrice !== '', socket, formFactor, ramType, color, useFit].filter(Boolean).length
+  const clearKeyword = () => {
+    setSearchQuery('')
+    setDebouncedQuery('')
+    setCurrentPage(1)
+    updateFilterParams({ keyword: '' })
+  }
 
   const title = debouncedQuery.trim()
     ? `Kết quả cho “${debouncedQuery.trim()}”`
@@ -404,7 +360,7 @@ export function ProductsPage() {
           aria-controls="product-filter"
           onClick={() => setFilterOpen((open) => !open)}
         >
-          {filterOpen ? 'Ẩn bộ lọc' : 'Lọc linh kiện'}
+          {filterOpen ? 'Ẩn bộ lọc' : `Lọc linh kiện${filterCount ? ` (${filterCount})` : ''}`}
         </button>
 
         <form
@@ -413,98 +369,49 @@ export function ProductsPage() {
           aria-label="Bộ lọc sản phẩm"
           onSubmit={(event) => event.preventDefault()}
         >
-          <div className="fit-box">
-            <label className="tick">
-              <input type="checkbox" checked={fitOnly} onChange={(event) => setFitOnly(event.target.checked)} />
+          {picked.length > 0 && (
+            <label className="tick fit-box">
+              <input
+                type="checkbox"
+                checked={fitOnly}
+                onChange={(event) => {
+                  setFitOnly(event.target.checked)
+                  setCurrentPage(1)
+                }}
+              />
               <b>Chỉ hiện món vừa với máy đang ráp</b>
             </label>
-            <p>
-              {picked.length
-                ? `${picked.slice(0, 3).map((part) => part.shortName).join(', ')}${picked.length > 3 ? ` và ${picked.length - 3} món khác` : ''}`
-                : 'Bạn chưa chọn món nào ở trang Ráp máy nên chưa có gì để so.'}
-            </p>
-          </div>
+          )}
 
-          <div className="field">
-            <label htmlFor="products-keyword-input">Từ khóa</label>
-            <input
-              id="products-keyword-input"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="RTX 4060, i5-13400F"
-            />
-          </div>
+          <PriceRange prices={pool.map((part) => part.price)} min={minPrice} max={maxPrice} onChange={handlePrice} />
 
-          <div className="field">
-            <label htmlFor="filter-min-price">Giá từ (đ)</label>
-            <input
-              id="filter-min-price"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              step="500000"
-              value={minPrice}
-              onChange={(event) => {
-                setMinPrice(event.target.value)
+          {allowedSpecFilters.map((key) => (
+            <ChoiceButtons
+              key={key}
+              name={SPEC_FILTER_LABELS[key]}
+              counts={countBy(pool, (part) => part.specs[key])}
+              value={specFilterValues[key]}
+              onChange={(value) => {
+                specFilterSetters[key](value)
                 setCurrentPage(1)
-                updateFilterParam('minPrice', event.target.value)
+                updateFilterParams({ [key]: value })
               }}
-              placeholder="0"
             />
-          </div>
-          <div className="field">
-            <label htmlFor="filter-max-price">Giá đến (đ)</label>
-            <input
-              id="filter-max-price"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              step="500000"
-              value={maxPrice}
-              onChange={(event) => {
-                setMaxPrice(event.target.value)
-                setCurrentPage(1)
-                updateFilterParam('maxPrice', event.target.value)
-              }}
-              placeholder="Không giới hạn"
-            />
-          </div>
-
-          {allowedSpecFilters.map((specKey) => (
-            <div key={specKey} className="field">
-              <label htmlFor={`filter-${specKey}`}>{SPEC_FILTER_CONFIG[specKey].label}</label>
-              <select
-                id={`filter-${specKey}`}
-                value={specFilterValues[specKey]}
-                onChange={(event) => {
-                  specFilterSetters[specKey](event.target.value)
-                  setCurrentPage(1)
-                  updateFilterParam(specKey, event.target.value)
-                }}
-              >
-                <option value="">Tất cả</option>
-                {SPEC_FILTER_CONFIG[specKey].options.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-            </div>
           ))}
 
-          <div className="field">
-            <label htmlFor="filter-color">Màu sắc</label>
-            <input
-              id="filter-color"
-              value={color}
-              onChange={(event) => {
-                setColor(event.target.value)
-                setCurrentPage(1)
-              }}
-              placeholder="Đen, trắng"
-            />
-          </div>
+          <ChoiceButtons
+            name="Màu"
+            counts={countBy(pool, (part) => part.product.color)}
+            dots={COLOR_DOTS}
+            value={color}
+            onChange={(value) => {
+              setColor(value)
+              setCurrentPage(1)
+              updateFilterParams({ color: value })
+            }}
+          />
 
-          <button type="button" className="link" onClick={handleClearFilters}>Xóa bộ lọc</button>
+          {filterCount > 0 && <button type="button" className="link" onClick={handleClearFilters}>Xóa bộ lọc</button>}
         </form>
 
         <div className="min-w-0">
@@ -515,7 +422,14 @@ export function ProductsPage() {
             </div>
             <div className="field w-52">
               <label htmlFor="sortSelect">Sắp xếp</label>
-              <select id="sortSelect" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+              <select
+                id="sortSelect"
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(event.target.value)
+                  setCurrentPage(1)
+                }}
+              >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
@@ -524,21 +438,15 @@ export function ProductsPage() {
           </div>
           <h2 className="sr-only">Danh sách món</h2>
 
-          {activeFilterChips.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Bộ lọc đang chọn">
-              {activeFilterChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={chip.onRemove}
-                  aria-label={`Xóa ${chip.label}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-control bg-surface-muted px-3 text-sm hover:bg-border"
-                >
-                  {chip.label}
-                  <XIcon className="size-3.5" />
-                </button>
-              ))}
-            </div>
+          {debouncedQuery.trim() && (
+            <button
+              type="button"
+              onClick={clearKeyword}
+              className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-control bg-surface-muted px-3 text-sm hover:bg-border"
+            >
+              Bỏ từ khóa
+              <XIcon className="size-3.5" />
+            </button>
           )}
 
           {errorMessage && (
@@ -553,7 +461,14 @@ export function ProductsPage() {
             </div>
           ) : paginatedProducts.length > 0 ? (
             <div className="goods">
-              {paginatedProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+              {paginatedProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  compared={compare.includes(product.id)}
+                  onCompare={byId.has(String(product.id)) ? handleCompare : undefined}
+                />
+              ))}
             </div>
           ) : (
             !errorMessage && (
@@ -601,6 +516,7 @@ export function ProductsPage() {
           )}
         </div>
       </div>
+      <CompareTray parts={comparing} onRemove={handleCompare} />
     </>
   )
 }

@@ -27,7 +27,6 @@ export function BuilderStage({ ref, build, alt, poster, focus, onFocusSlot, onPi
   return (
     <div className="rack-stage">
       <StageTools
-        build={build}
         exploded={exploded}
         onExplode={explode}
         onPlay={() => {
