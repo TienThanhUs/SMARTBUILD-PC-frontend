@@ -101,7 +101,7 @@ export function modelConfig(build) {
   const gpuColor = gpu ? GPU_COLOR[artOf(gpu)] : undefined
   return {
     case: model,
-    mix: mixOf(build.CASE, model),
+    mix: build.CASE?.mix ?? mixOf(build.CASE, model),
     present: keys.length === 8 ? null : keys,
     board: board && board.specs.formFactor !== 'ATX' ? 'boardm' : 'board',
     cooler: cooler && !cooler.specs.radiatorSizeMm

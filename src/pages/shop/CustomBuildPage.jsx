@@ -12,7 +12,7 @@ import { useToast } from '../../context/ToastContext'
 import { hintFor } from '../../data/presets'
 import { useBuyParts } from '../../hooks/useBuyParts'
 import {
-  PURPOSES, SLOTS, SLOT_BY_KEY, checkBuild, conflictsOf, formatDong, formatTrieu, specLine, totalPrice,
+  SLOTS, SLOT_BY_KEY, checkBuild, conflictsOf, formatDong, formatTrieu, specLine, totalPrice,
 } from '../../utils/pcBuild'
 
 const scrollMode = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
@@ -44,6 +44,8 @@ export function CustomBuildPage() {
   const checks = useMemo(() => checkBuild(build), [build])
   const serverWarnings = useServerCheck(build, catalog.source)
 
+  const warnings = checks.filter((item) => item.warn).length + serverWarnings.length
+
   const activeSlot = active === undefined ? nextOpenSlot('CPU', build, skipped) : active
   const chosen = SLOTS.filter((slot) => build[slot.key])
   const missing = SLOTS.filter((slot) => !build[slot.key])
@@ -51,10 +53,10 @@ export function CustomBuildPage() {
   const toBuy = chosen.filter((slot) => !owned.includes(slot.key)).map((slot) => build[slot.key])
   const noDisplay = build.CPU?.specs.hasIgpu === false && !build.GPU && skipped.includes('GPU')
 
-  // Sau khi đổi bước, đưa bước mới vào tầm nhìn và đặt con trỏ bàn phím ở nút "Lắp" đầu tiên.
+  // Đưa món đang mở vào tầm nhìn và đặt con trỏ bàn phím ở nút đầu tiên.
   const showStep = () =>
     requestAnimationFrame(() => {
-      const target = listRef.current?.querySelector('.step') ?? listRef.current?.querySelector('.pay-line')
+      const target = listRef.current?.querySelector('.step')
       target?.scrollIntoView({ block: 'nearest', behavior: scrollMode() })
       target?.querySelector('button:not(.link)')?.focus({ preventScroll: true })
     })
@@ -66,20 +68,16 @@ export function CustomBuildPage() {
   }
 
   const openSlot = (slotKey) => {
-    update({ skipped: without(skipped, slotKey) })
+    if (skipped.includes(slotKey)) update({ skipped: without(skipped, slotKey) })
     goTo(slotKey)
-  }
-  // Món đã chọn thì cuộn tới, chưa chọn thì mở bước chọn.
-  const showSlot = (slotKey) => {
-    if (!build[slotKey]) openSlot(slotKey)
-    else listRef.current?.querySelector(`[data-slot=${slotKey}]`)?.scrollIntoView({ block: 'center', behavior: scrollMode() })
   }
 
   const putIn = (parts) => {
     const next = { ...build, ...Object.fromEntries(parts.map((part) => [part.slot, part])) }
     putParts(parts)
     setFocus(null)
-    goTo(nextOpenSlot(parts[0].slot, next, skipped))
+    // Đổi món thì ở lại món đó, lắp món mới thì sang món kế.
+    goTo(build[parts[0].slot] ? parts[0].slot : nextOpenSlot(parts[0].slot, next, skipped))
   }
 
   const rejectPart = useCallback(
@@ -147,18 +145,16 @@ export function CustomBuildPage() {
           build={build}
           alt="Máy bạn đang ráp. Món chưa chọn hiện mờ"
           poster="st0"
-          focus={focus}
+          focus={focus ?? activeSlot}
           onFocusSlot={setFocus}
-          onPickSlot={(slot) =>
-            slot && listRef.current?.querySelector(`[data-slot=${slot}]`)?.scrollIntoView({ block: 'nearest', behavior: scrollMode() })
-          }
+          onPickSlot={(slot) => slot && openSlot(slot)}
           onReady={() => clash && stageRef.current?.reject(clash.part)}
         />
 
         <div className="rack-list" ref={listRef}>
           <div className="bar">
-            <div>
-              <h2>Tự ráp từng món</h2>
+            <div className="contents">
+              <h2 className="sr-only">Tự ráp từng món</h2>
               <p className="sr-only" role="status">Đã chọn {chosen.length} trên 8 món</p>
             </div>
             <BudgetField key={budget} budget={budget} onChange={(value) => update({ budget: value })} />
@@ -171,12 +167,49 @@ export function CustomBuildPage() {
               skipped={skipped}
               spent={toBuy.reduce((sum, part) => sum + part.price, 0)}
               budget={budget}
-              onPick={showSlot}
+              onPick={openSlot}
             />
           )}
           {!ready && <p role="status">Đang tải linh kiện...</p>}
+          {ready && clash && (
+            <ClashNotice
+              clash={clash}
+              build={build}
+              onFix={() => {
+                toast(`Đã đổi ${clash.swaps.map((item) => SLOT_BY_KEY[item.slot].name).join(', ')} và lắp ${clash.part.shortName}`)
+                putIn([clash.part, ...clash.swaps])
+              }}
+              onDismiss={() => setClash(null)}
+            />
+          )}
+          {ready && !clash && activeSlot && build[activeSlot] && (
+            <ChosenPart
+              slot={SLOT_BY_KEY[activeSlot]}
+              part={build[activeSlot]}
+              notes={checks.filter((item) => item.warn && item.slots[0] === activeSlot)}
+              owned={owned.includes(activeSlot)}
+              next={SLOT_BY_KEY[nextOpenSlot(activeSlot, build, skipped)]}
+              onOwned={(on) => update({ owned: on ? [...owned, activeSlot] : without(owned, activeSlot) })}
+              onSwap={() => setSwapping(activeSlot)}
+              onRemove={() => remove(activeSlot)}
+              onNext={(slot) => goTo(slot?.key ?? null)}
+            />
+          )}
+          {ready && !clash && activeSlot && !build[activeSlot] && (
+            <StepPicker
+              slot={SLOT_BY_KEY[activeSlot]}
+              purpose={purpose}
+              options={picker.advise(activeSlot, budget * 1e6, purpose, build)}
+              total={picker.bySlot[activeSlot].length}
+              onInstall={install}
+              onSeeAll={() => setSwapping(activeSlot)}
+              onSkip={() => skip(activeSlot)}
+            />
+          )}
+          {ready && !clash && !activeSlot && <WholeBuild build={build} owned={owned} onOpen={openSlot} onHover={setFocus} />}
+
           {ready && (
-            <div className="actions mt-0! mb-2 items-center">
+            <div className="actions items-center">
               {missing.length > 0 && (
                 <button type="button" className="btn btn-line btn-small" onClick={fillRest}>
                   Điền sẵn {chosen.length ? 'các món còn lại' : 'cả máy'}
@@ -186,74 +219,12 @@ export function CustomBuildPage() {
             </div>
           )}
 
-          {ready && SLOTS.map((slot) => {
-            const part = build[slot.key]
-            const clashHere = clash?.part.slot === slot.key && (
-              <ClashNotice
-                clash={clash}
-                build={build}
-                onFix={() => {
-                  toast(`Đã đổi ${clash.swaps.map((item) => SLOT_BY_KEY[item.slot].name).join(', ')} và lắp ${clash.part.shortName}`)
-                  putIn([clash.part, ...clash.swaps])
-                }}
-                onDismiss={() => setClash(null)}
-              />
-            )
-            if (part && activeSlot !== slot.key) {
-              return (
-                <ChosenSlot
-                  key={slot.key}
-                  slot={slot}
-                  part={part}
-                  hot={focus === slot.key}
-                  onHover={setFocus}
-                  notes={checks.filter((item) => item.warn && item.slots[0] === slot.key)}
-                  owned={owned.includes(slot.key)}
-                  onOwned={(on) => update({ owned: on ? [...owned, slot.key] : without(owned, slot.key) })}
-                  onSwap={() => setSwapping(slot.key)}
-                  onRemove={() => remove(slot.key)}
-                >
-                  {clashHere}
-                </ChosenSlot>
-              )
-            }
-            if (activeSlot === slot.key) {
-              return (
-                <StepPicker
-                  key={slot.key}
-                  slot={slot}
-                  purpose={purpose}
-                  options={picker.advise(slot.key, budget * 1e6, purpose, build)}
-                  total={picker.bySlot[slot.key].length}
-                  onInstall={install}
-                  onSeeAll={() => setSwapping(slot.key)}
-                  onSkip={() => skip(slot.key)}
-                >
-                  {clashHere}
-                </StepPicker>
-              )
-            }
-            return (
-              <div key={slot.key} className="slot is-idle" data-slot={slot.key}>
-                <h3>{slot.name}</h3>
-                <div className="slot-side">
-                  <span className="muted">{skipped.includes(slot.key) ? 'Không cần' : 'Chưa chọn'}</span>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => openSlot(slot.key)}
-                  >
-                    Chọn<span className="sr-only"> {slot.name}</span>
-                  </button>
-                </div>
-                {clashHere}
-              </div>
-            )
-          })}
-
           {(checks.length > 0 || serverWarnings.length > 0) && (
-            <details className="check-box" open={checks.some((item) => item.warn) || serverWarnings.length > 0}>
-              <summary>Kiểm tra lắp ghép: {checks.filter((item) => item.ok && !item.warn).length} mục đạt</summary>
+            <details className="check-box">
+              <summary>
+                Kiểm tra lắp ghép: {checks.filter((item) => item.ok && !item.warn).length} mục đạt
+                {warnings > 0 && <span className="caution">, {warnings} lưu ý</span>}
+              </summary>
               <ul className="checks">
                 {checks.map((item) => <CheckRow key={`${item.title}-${item.slots}`} item={item} />)}
                 {serverWarnings.map((text) => (
@@ -270,7 +241,7 @@ export function CustomBuildPage() {
               <b>{formatDong(toBuy.reduce((sum, part) => sum + part.price, 0))}</b>
             </p>
             <button type="button" className="btn" disabled={!toBuy.length || buying} onClick={buyBuild}>
-              {buying ? 'Đang thêm...' : `Thêm ${toBuy.length || ''} món vào giỏ`}
+              {buying ? 'Đang thêm...' : toBuy.length ? `Mua ${toBuy.length} món` : 'Mua'}
             </button>
           </div>
         </div>
@@ -338,43 +309,58 @@ function BudgetField({ budget, onChange }) {
   )
 }
 
-function ChosenSlot({ slot, part, hot, onHover, notes, owned, onOwned, onSwap, onRemove, children }) {
+function ChosenPart({ slot, part, notes, owned, next, onOwned, onSwap, onRemove, onNext }) {
   return (
-    <div
-      className={`slot ${hot ? 'is-hot' : ''}`}
-      data-slot={slot.key}
-      onPointerEnter={() => onHover(slot.key)}
-      onPointerLeave={() => onHover(null)}
-    >
-      <PartPicture part={part} />
-      <h3>
-        <small>{slot.name}</small>
-        <Link to={`/products/${part.id}`} className="hover:underline">{part.shortName}</Link>
-      </h3>
-      <div className="slot-side">
-        <b className="block">{owned ? 'Có sẵn' : formatDong(part.price)}</b>
-        <button type="button" className="link" onClick={onSwap}>Đổi<span className="sr-only"> {slot.name}</span></button>
-        <button type="button" className="link" onClick={onRemove}>Bỏ<span className="sr-only"> {slot.name}</span></button>
+    <section className="step" data-slot={slot.key} aria-label={`${slot.name} đã lắp`}>
+      <div className="chosen">
+        <PartPicture part={part} />
+        <div>
+          <p className="muted">{slot.name}</p>
+          <h3><Link to={`/products/${part.id}`} className="hover:underline">{part.shortName}</Link></h3>
+          <p className="muted">{specLine(part)}</p>
+          <p className="price">{owned ? 'Đã có' : formatDong(part.price)}</p>
+        </div>
       </div>
-      <div className="slot-more">
-        <span>{specLine(part)}</span>
-        {notes.map((note) => <p key={note.title} className="caution">{note.detail}</p>)}
+      {notes.map((note) => <p key={note.title} className="caution mt-2">{note.detail}</p>)}
+      <div className="actions">
+        <button type="button" className="btn btn-small" onClick={onSwap}>Đổi món khác</button>
+        <button type="button" className="btn btn-line btn-small" onClick={onRemove}>Tháo ra</button>
+      </div>
+      <div className="step-foot">
         <label className="own">
           <input type="checkbox" checked={owned} onChange={(event) => onOwned(event.target.checked)} />
-          Mình có sẵn món này
+          Đã có, không mua
         </label>
+        <button type="button" className="link" onClick={() => onNext(next)}>
+          {next ? `Chọn tiếp ${next.name}` : 'Xem cả máy'}
+        </button>
       </div>
-      {children}
-    </div>
+    </section>
   )
 }
 
-function StepPicker({ slot, purpose, options, total, onInstall, onSeeAll, onSkip, children }) {
+function WholeBuild({ build, owned, onOpen, onHover }) {
+  return (
+    <ul className="step whole" aria-label="Các món trong máy" onPointerLeave={() => onHover(null)}>
+      {SLOTS.filter((slot) => build[slot.key]).map((slot) => (
+        <li key={slot.key}>
+          <button type="button" onClick={() => onOpen(slot.key)} onPointerMove={() => onHover(slot.key)}>
+            <span>{slot.name}</span>
+            <b>{build[slot.key].shortName}</b>
+            <span>{owned.includes(slot.key) ? 'Đã có' : formatDong(build[slot.key].price)}</span>
+            <u>Sửa</u>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function StepPicker({ slot, purpose, options, total, onInstall, onSeeAll, onSkip }) {
   return (
     <section className="step" data-slot={slot.key} aria-label={`Chọn ${slot.name}`}>
       <h3>Chọn {slot.name}</h3>
       <p className="step-hint">{hintFor(slot.key, purpose)}</p>
-      {children}
       {options.length === 0 && (
         <p className="caution mt-3">Không có {slot.name} nào hợp với các món đã chọn. Hãy đổi một món khác.</p>
       )}
@@ -383,7 +369,6 @@ function StepPicker({ slot, purpose, options, total, onInstall, onSeeAll, onSkip
           <li key={part.id} className="option">
             <PartPicture part={part} />
             <div>
-              {index === 0 && <p className="good">Gợi ý cho {PURPOSES[purpose].label.toLowerCase()}</p>}
               <h3>{part.shortName}</h3>
               <p>{specLine(part)}</p>
             </div>
@@ -396,9 +381,9 @@ function StepPicker({ slot, purpose, options, total, onInstall, onSeeAll, onSkip
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-x-6">
+      <div className="step-foot">
         <button type="button" className="link" onClick={onSeeAll}>Xem cả {total} món</button>
-        <button type="button" className="link" onClick={onSkip}>Bỏ qua, không cần món này</button>
+        <button type="button" className="link" onClick={onSkip}>Bỏ qua</button>
       </div>
     </section>
   )

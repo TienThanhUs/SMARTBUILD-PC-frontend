@@ -7,7 +7,7 @@ import { artOf, caseModelOf } from '../utils/partArt'
 import { PURPOSES, createPicker } from '../utils/pcBuild'
 
 const StudioContext = createContext(null)
-const STORAGE_KEY = 'sbpc.studio.v1'
+const STORAGE_KEY = 'sbpc.studio.v2'
 
 export const MIN_BUDGET = 14
 export const MAX_BUDGET = 80

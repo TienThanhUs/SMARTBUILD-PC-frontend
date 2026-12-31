@@ -1,6 +1,6 @@
 // Máy ráp sẵn: ngân sách (triệu), tên máy, mẫu case muốn dùng (theo thứ tự ưu tiên, mã trong utils/partArt).
 // Kho không có mẫu case đó thì lấy mẫu kế tiếp, hết danh sách thì để bộ chọn tự lấy case vừa tiền.
-// `poster` là ảnh hiện trong lúc chờ mô hình 3D.
+// `poster` là ảnh hiện trong lúc chờ mô hình 3D, `mix` là phối màu riêng thay cho màu gốc của case.
 const AIR903 = ['air903']
 const XR_WHITE = ['case_xrw', 'xr']
 const H9 = ['h9']
@@ -9,8 +9,8 @@ const LANCOOL = ['lan216']
 
 export const BUDGET_LEVELS = [
   { budget: 16, cases: AIR903 },
-  { budget: 20, cases: XR_WHITE },
-  { budget: 30, cases: H9 },
+  { budget: 20, cases: ['h5'], poster: 'case_h5' },
+  { budget: 30, cases: XR_WHITE, poster: 'may-trang-chu', mix: { shell: 'trang', light: 'bien', cable: 'keo' } },
   { budget: 45, cases: Y70 },
 ]
 export const DEFAULT_LEVEL = 30

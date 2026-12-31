@@ -15,6 +15,7 @@ import { artUrl, posterOf } from '../../utils/partArt'
 import { SLOT_BY_KEY, checkBuild, formatDong, formatTrieu, totalPrice } from '../../utils/pcBuild'
 
 const STAGE_OPTIONS = { sway: true, fit: 0.96 }
+const WAITING_BUILD = { ...SAMPLE_BUILD, CASE: { ...SAMPLE_BUILD.CASE, mix: BUDGET_LEVELS.find((item) => item.budget === DEFAULT_LEVEL).mix } }
 const DONE_LABEL = 'Xong máy, lên đèn'
 
 // Tên bước hiện cạnh thanh kéo, theo khối vừa lắp trong mô hình 3D.
@@ -48,7 +49,7 @@ let introPlayed = false
 export function HomePage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { catalog, preset, picker, budget: savedBudget, update, replaceBuild } = usePartsCatalog()
+  const { catalog, preset, picker, budget: savedBudget, look, update, replaceBuild } = usePartsCatalog()
   const { buy, buying, error } = useBuyParts()
   const stageRef = useRef(null)
   const [focus, setFocus] = useState(null)
@@ -57,7 +58,10 @@ export function HomePage() {
 
   const ready = catalog.status === 'ready'
   const levels = useMemo(
-    () => BUDGET_LEVELS.map((item) => ({ ...item, build: preset(item.budget, 'game', item.cases) })).filter((item) => item.build),
+    () => BUDGET_LEVELS.map((item) => {
+      const build = preset(item.budget, 'game', item.cases)
+      return { ...item, build: build && item.mix ? { ...build, CASE: { ...build.CASE, mix: item.mix } } : build }
+    }).filter((item) => item.build),
     [preset],
   )
   const wanted = BUDGET_LEVELS.some((item) => item.budget === savedBudget) ? savedBudget : DEFAULT_LEVEL
@@ -78,7 +82,8 @@ export function HomePage() {
     update({ budget })
   }
   const openLevel = (item) => {
-    replaceBuild(item.build, { budget: item.budget, purpose: 'game' })
+    const chosen = Object.fromEntries(Object.entries(look).filter(([, color]) => color))
+    replaceBuild(item.build, { budget: item.budget, purpose: 'game', look: { ...look, ...item.mix, ...chosen } })
     navigate('/build')
   }
   const buyAll = async () => {
@@ -97,7 +102,7 @@ export function HomePage() {
         <div className="hero-scene">
           <div className="hero-say">
             <h1>Có {money} triệu, ráp được máy này</h1>
-            <LookSwatches build={build ?? SAMPLE_BUILD} />
+            <LookSwatches build={build ?? WAITING_BUILD} />
           </div>
           <div className="hero-rig">
             {build && (
@@ -105,7 +110,7 @@ export function HomePage() {
                 ref={stageRef}
                 build={build}
                 alt="Máy đã lắp đủ 8 linh kiện"
-                poster={posterOf(build, BUDGET_LEVELS.find((item) => item.budget === money).cases, `may-game-${money}`)}
+                poster={current.poster ?? posterOf(build, current.cases, `may-game-${money}`)}
                 options={STAGE_OPTIONS}
                 focus={focus}
                 onFocusSlot={setFocus}
@@ -127,7 +132,7 @@ export function HomePage() {
                 stageRef.current?.setAssembly(event.target.value / 100)
               }}
             />
-            <StageTools build={build ?? SAMPLE_BUILD} exploded={exploded} onPlay={play} onExplode={explode} />
+            <StageTools build={build ?? WAITING_BUILD} exploded={exploded} onPlay={play} onExplode={explode} />
           </div>
         </div>
 
