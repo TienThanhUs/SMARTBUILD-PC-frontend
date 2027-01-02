@@ -7,7 +7,10 @@
     --top: 72px;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
     min-height: 100svh;
+    overflow-x: clip;
     background: var(--color-bg);
     transition: background-color 0.6s;
 
@@ -35,7 +38,7 @@
     .good { color: var(--color-success-text); font-weight: 500; }
     .bad { color: var(--color-error-text); font-weight: 500; }
     .caution { color: var(--color-warning-text); font-weight: 500; }
-    .price { font-size: 17px; font-weight: 700; white-space: nowrap; }
+    .price { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 10px;
@@ -95,9 +98,9 @@
     /* ---- đầu trang, cuối trang ---- */
     .top {
       position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
-      gap: clamp(12px, 2.2vw, 34px); height: var(--top); padding-inline: var(--gut);
+      gap: clamp(12px, 2.2vw, 34px); max-width: 100%; min-width: 0; height: var(--top); padding-inline: var(--gut);
       background: var(--color-surface); transition: background-color 0.6s;
-      nav { display: flex; gap: clamp(12px, 1.8vw, 28px); }
+      nav { display: flex; flex-wrap: wrap; gap: clamp(12px, 1.8vw, 28px); min-width: 0; }
     }
     .top-link {
       display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; white-space: nowrap;
@@ -167,17 +170,17 @@
 
     /* ba nút dạng ô có hình */
     .tools {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 620px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 580px;
       button {
-        display: flex; align-items: flex-end; gap: 7px; min-height: 104px; padding: 10px 12px; border-radius: 4px;
-        color: #fff; font-weight: 700; line-height: 1.2; text-align: left;
-        background: linear-gradient(transparent 38%, #060d2bd9 82%), var(--tile) center / cover;
-        box-shadow: 0 0 0 2px #fff, 0 10px 18px -4px #1b2f6e80; transition: box-shadow 0.15s;
-        &:hover { box-shadow: 0 0 0 4px var(--mark), 0 10px 18px -4px #1b2f6e80; }
-        &[aria-pressed='true'] { box-shadow: 0 0 0 4px var(--mark), 0 10px 18px -4px #1b2f6e80; }
-        &:focus-visible { outline-offset: 5px; }
+        display: flex; align-items: flex-end; gap: 7px; min-height: 80px; padding: 9px 11px; border-radius: 5px;
+        color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: left;
+        background: linear-gradient(transparent 34%, #060d2bcc 84%), var(--tile) center / cover;
+        box-shadow: 0 0 0 1.5px #ffffffcc, 0 6px 14px -4px #1b2f6e40; transition: box-shadow 0.15s;
+        &:hover { box-shadow: 0 0 0 3px var(--mark), 0 8px 16px -4px #1b2f6e55; }
+        &[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--mark), 0 8px 16px -4px #1b2f6e55; }
+        &:focus-visible { outline-offset: 4px; }
       }
-      svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     }
 
     /* ---- hình linh kiện, dòng món ---- */
@@ -207,8 +210,8 @@
       min-height: min(900px, calc(100svh - var(--top))); background: var(--color-foam); transition: background-color 0.6s;
       h1 { max-width: 5.4em; font-size: clamp(26px, 2.67vw, 46px); }
     }
-    .hero-scene { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: clamp(24px, 3.4vw, 52px) 0 0 var(--gut); }
-    .hero-say { position: relative; z-index: 3; pointer-events: none; transition: opacity 0.3s; .looks { margin-top: 22px; pointer-events: auto; } }
+    .hero-scene { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: clamp(28px, 3.8vw, 56px) 0 0 var(--gut); }
+    .hero-say { position: relative; z-index: 3; pointer-events: none; transition: opacity 0.3s; .looks { margin-top: 24px; gap: 4px; pointer-events: auto; } }
     /* khung 3D rộng cả mảng; --inset là phần bên trái chừa cho tiêu đề (PcScene.js đọc số này), tách rời thì máy ra giữa khung */
     .hero-rig { --inset: 0.29; position: absolute; inset: 0 0 166px; .pc-poster { left: auto; right: 0; width: calc(100% * (1 - var(--inset))); } }
     .is-exploded .hero-say { opacity: 0; visibility: hidden; }
@@ -274,7 +277,7 @@
       > .tools { position: relative; z-index: 3; max-width: 700px; margin: 16px auto 0; padding: 0 clamp(12px, 2vw, 28px); }
       > .looks-row { padding: 4px clamp(16px, 2.6vw, 40px) 18px; }
     }
-    .rack-list { scroll-margin-top: var(--top); padding: 26px var(--gut) 60px clamp(20px, 3.4vw, 54px); h2 { font-size: 20px; } }
+    .rack-list { scroll-margin-top: var(--top); scroll-padding-bottom: 112px; padding: 22px var(--gut) 96px clamp(20px, 3.4vw, 54px); h2 { font-size: 20px; } .slot { scroll-margin-bottom: 112px; } }
     /* máy ráp sẵn: nút điều khiển bên trái, thùng máy ở giữa, bảng giá bên phải, hàng chọn máy ở dưới */
     .show {
       display: grid; grid-template: minmax(0, 1fr) auto / 190px minmax(0, 1fr) clamp(350px, 23.5vw, 460px); gap: 12px 24px;
@@ -386,7 +389,8 @@
     }
     .pay-line {
       position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
-      margin-top: 20px; padding: 16px 0; border-top: 2px solid var(--color-ink); background: var(--color-surface);
+      margin-top: 28px; padding: 16px 0; border-top: 2px solid var(--color-ink); background: var(--color-surface);
+      box-shadow: 0 -10px 24px -8px color-mix(in srgb, var(--color-ink) 14%, transparent);
       b { display: block; font-size: 22px; line-height: 1.1; }
     }
     .kv { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
@@ -400,15 +404,21 @@
     .swap-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px 12px; background: var(--color-surface); h2 { font-size: 20px; } }
 
     /* ---- linh kiện ---- */
+    &:has(> main > .shop) main { background: var(--color-surface-muted); }
     .kinds {
-      display: flex; gap: 2px; overflow-x: auto; padding: 6px var(--gut); scrollbar-width: none; background: var(--color-foam); transition: background-color 0.6s;
-      button { flex: none; min-height: 46px; padding: 0 15px; border-radius: 5px; font-weight: 500; white-space: nowrap; &:focus-visible { outline-offset: -3px; } }
-      button:hover { background: #ffffff80; }
+      display: flex; gap: 4px; overflow-x: auto; padding: 8px var(--gut); scrollbar-width: none;
+      background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+      transition: background-color 0.6s;
+      button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 5px; font-weight: 500; white-space: nowrap; &:focus-visible { outline-offset: -3px; } }
+      button:hover { background: var(--color-surface-muted); }
       button[aria-pressed='true'] { background: var(--color-ink); color: var(--color-surface); }
       small { margin-left: 6px; font-size: 13px; font-weight: 400; }
     }
-    .shop { display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: clamp(24px, 3.6vw, 60px); padding-block: 30px 80px; }
-    .filter { position: sticky; top: 92px; display: flex; flex-direction: column; align-self: start; gap: 20px; }
+    .shop { display: grid; grid-template-columns: 274px minmax(0, 1fr); gap: clamp(20px, 3vw, 44px); padding-block: 28px 80px; }
+    .filter {
+      position: sticky; top: 92px; display: flex; flex-direction: column; align-self: start; gap: 18px;
+      padding: 18px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface);
+    }
     .filter-toggle { display: none; }
     .field-name { margin-bottom: 8px; font-weight: 500; }
     .price-plot {
@@ -437,17 +447,24 @@
       i { width: 18px; height: 18px; border: 1.5px solid var(--color-border-strong); border-radius: 50%; }
       small { font-size: 13px; color: var(--color-text-muted); }
     }
-    .fit-box { padding: 14px 16px; border-radius: 6px; background: var(--color-surface-muted); }
+    .fit-box { padding: 14px 16px; border-radius: 6px; background: var(--color-surface-muted); p { margin-top: 2px; font-size: 14px; color: var(--color-text-muted); } }
     .tick { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 4px 0; line-height: 1.35; cursor: pointer; input { flex: none; width: 22px; height: 22px; accent-color: var(--mark); } }
-    .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 34px clamp(12px, 1.5vw, 22px); }
+    .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px clamp(12px, 1.5vw, 20px); }
     .good-card {
-      display: flex; flex-direction: column;
+      display: flex; flex-direction: column; padding: 14px;
+      border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface);
+      transition: border-color 0.15s, box-shadow 0.15s;
+      &:hover { border-color: var(--color-border-strong); box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--color-ink) 12%, transparent); }
       .part-pic { aspect-ratio: 1.18; img { transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); } }
       &:hover .part-pic img { transform: scale(1.04); }
       h3 { margin-top: 12px; a:hover { text-decoration: underline; } }
       .muted { margin-top: 3px; }
       .fit { margin-top: 5px; font-size: 14px; line-height: 1.35; }
-      .btn { background: none; color: var(--color-brand-600); box-shadow: inset 0 0 0 1.5px var(--color-brand-600); &:hover { background: var(--fill); color: var(--on-fill); } &:disabled { background: var(--color-surface-muted); color: var(--color-text-muted); box-shadow: none; } }
+      .btn {
+        background: var(--color-surface-muted); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-border);
+        &:hover:enabled { background: var(--fill); color: var(--on-fill); box-shadow: none; }
+        &:disabled { background: var(--color-surface-muted); color: var(--color-text-muted); box-shadow: none; }
+      }
     }
     .compare-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; input { width: 20px; height: 20px; accent-color: var(--mark); } }
     .is-compared .part-pic { box-shadow: 0 0 0 3px var(--mark); }
@@ -598,9 +615,9 @@
       .hero-bill { padding-block: clamp(16px, 1.6vw, 28px) 20px; .rows { margin-top: 10px; } }
       .rows a { min-height: 38px; }
       .sum { padding-top: 12px; b { font-size: 20px; } }
-      .tools { max-width: 520px; button { min-height: 84px; } }
-      .goods { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 28px 18px; }
-      .shop { grid-template-columns: 236px minmax(0, 1fr); }
+      .tools { max-width: 500px; button { min-height: 72px; } }
+      .goods { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 18px; }
+      .shop { grid-template-columns: 252px minmax(0, 1fr); }
       .kinds button { min-height: 40px; }
       .item { min-height: 540px; }
       .rack-stage { height: calc(100svh - var(--top) - var(--note) - 66px); max-height: 780px; > .tools { max-width: 600px; } }
@@ -665,9 +682,16 @@
     }
     @media (max-width: 900px) {
       --top: 0px;
-      .top { position: relative; flex-wrap: wrap; gap: 0 14px; height: auto; padding-block: 8px 6px; nav { order: 3; width: 100%; gap: 0 28px; } }
-      .top-tools { margin-left: auto; }
-      .top-find { order: 4; width: 100%; margin: 2px 0 4px; }
+      .top {
+        position: relative; flex-wrap: wrap; gap: 4px 10px; width: 100%; max-width: 100%; height: auto; padding-block: 8px 6px;
+        nav { order: 3; width: 100%; flex-wrap: wrap; gap: 0 20px; }
+      }
+      .top-tools { margin-left: auto; min-width: 0; max-width: 100%; }
+      .top-find { order: 4; width: 100%; min-width: 0; max-width: 100%; margin: 2px 0 4px; }
+    }
+    @media (max-width: 420px) {
+      .top-tools { gap: 8px; }
+      .top-link { font-size: 14px; }
     }
     @media (max-width: 760px) {
       .show-sets { button { padding: 6px 8px; } img { width: 56px; height: 56px; } b { font-size: 14px; } }
