@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/roboto';
 @import './styles/shop.css';
+@import './styles/fps.css';
+@import './styles/print.css';
 
 @theme {
   --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, sans-serif;
@@ -43,12 +45,12 @@
   --radius-control: 0.3125rem;
 
   /* Chuyển động ngắn cho phản hồi thao tác (tắt khi người dùng chọn giảm chuyển động) */
-  --animate-bump: bump 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-bump: bump 240ms cubic-bezier(0.22, 1, 0.36, 1);
   --animate-pop-in: pop-in 220ms ease-out;
 
   @keyframes bump {
     0% { transform: scale(1); }
-    40% { transform: scale(1.35); }
+    40% { transform: scale(1.15); }
     100% { transform: scale(1); }
   }
   @keyframes pop-in {
@@ -71,18 +73,18 @@
   --fill-hover: #d0d1d4;
   --on-fill: #161616;
   --mark: #f4f4f4;
-  --color-bg: #161616;
-  --color-surface: #161616;
-  --color-surface-muted: #262626;
-  --color-border: #393939;
-  --color-border-strong: #8d8d8d;
+  --color-bg: #26282d;
+  --color-surface: #26282d;
+  --color-surface-muted: #34363c;
+  --color-border: #4b4e56;
+  --color-border-strong: #9a9da5;
   --color-foam: #001141;
-  --color-footer: #000000;
+  --color-footer: #1b1c20;
   --color-ink: #f4f4f4;
   --color-text-secondary: #e0e0e0;
   --color-text-muted: #c6c6c6;
-  --color-brand-50: #262626;
-  --color-brand-100: #393939;
+  --color-brand-50: #34363c;
+  --color-brand-100: #4b4e56;
   --color-brand-500: #a8a8a8;
   --color-brand-600: #f4f4f4;
   --color-brand-700: #ffffff;
@@ -160,6 +162,12 @@
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  /* Hình linh kiện ở trang nhân viên. Trang khách có kích thước riêng trong shop.css. */
+  .part-pic:not(.sb *) {
+    @apply relative block size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted;
+    img, svg { @apply absolute inset-0 size-full object-cover; }
+    svg { fill: #55575f; font-weight: 500; }
   }
   .card {
     @apply rounded-card border border-border bg-surface;

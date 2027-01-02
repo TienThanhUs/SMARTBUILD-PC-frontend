@@ -4,7 +4,9 @@ import { staffApi } from '../../api/staff'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FormError } from '../../components/FormError'
 import { CheckIcon, ChevronLeftIcon } from '../../components/Icons'
+import { ItemPicture } from '../../components/ItemPicture'
 import { OrderStatusBadge } from '../../components/OrderStatusBadge'
+import { PrintSheet } from '../../components/PrintSheet'
 import { formatCurrencyVND, formatDateTime } from '../../utils/format'
 import {
   ORDER_STATUS_LABELS,
@@ -15,6 +17,7 @@ import {
   toApiOrderStatus,
 } from '../../utils/orderStatus'
 import { PAYMENT_METHOD_LABELS } from '../../utils/payment'
+import { printPage } from '../../utils/printPage'
 
 const PAYMENT_STATUS_LABELS = {
   PAID: 'Đã thanh toán',
@@ -124,20 +127,25 @@ export function StaffOrderDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">Đơn #{order.code}</h1>
+            <h1 className="text-2xl font-medium">Đơn #{order.code}</h1>
             <OrderStatusBadge status={order.rawStatus} />
           </div>
           <p className="mt-1 text-sm text-text-muted">Đặt lúc {formatDateTime(order.createdAt)}</p>
         </div>
-        {next && (
-          <button type="button" className="btn-primary" disabled={saving || loading} onClick={() => setConfirming(true)}>
-            Chuyển sang: {ORDER_STATUS_LABELS[next]}
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {status !== 'CANCELLED' && (
+            <button type="button" className="btn-secondary" onClick={() => printPage(`Hóa đơn ${order.code}`)}>In hóa đơn</button>
+          )}
+          {next && (
+            <button type="button" className="btn-primary" disabled={saving || loading} onClick={() => setConfirming(true)}>
+              Chuyển sang: {ORDER_STATUS_LABELS[next]}
+            </button>
+          )}
+        </div>
       </div>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-success-border bg-success-bg px-4 py-3 text-sm text-success-text">
+        <p role="status" className="rounded-control border border-success-border bg-success-bg px-4 py-3 text-sm text-success-text">
           {notice}
         </p>
       )}
@@ -170,15 +178,11 @@ export function StaffOrderDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem] lg:items-start">
         <div className="card overflow-x-auto">
-          <h2 className="border-b border-border px-5 py-4 font-bold">Sản phẩm ({order.items.length})</h2>
+          <h2 className="border-b border-border px-5 py-4 font-medium">Sản phẩm ({order.items.length})</h2>
           <ul className="divide-y divide-border">
             {order.items.map((item, index) => (
               <li key={`${item.productId}-${index}`} className="flex items-center gap-4 px-5 py-3 text-sm">
-                {item.image ? (
-                  <img src={item.image} alt="" className="size-12 shrink-0 rounded-lg border border-border object-contain" />
-                ) : (
-                  <span className="size-12 shrink-0 rounded-lg bg-surface-muted" />
-                )}
+                <ItemPicture productId={item.productId} imageUrl={item.image} />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-medium text-ink">{item.name}</span>
                   <span className="text-text-muted">
@@ -202,7 +206,7 @@ export function StaffOrderDetailPage() {
                 <dd className="text-success-text">-{formatCurrencyVND(order.discount)}</dd>
               </div>
             )}
-            <div className="flex justify-between text-base font-bold">
+            <div className="flex justify-between text-base font-semibold">
               <dt>Tổng cộng</dt>
               <dd className="text-brand-600">{formatCurrencyVND(order.total)}</dd>
             </div>
@@ -211,7 +215,7 @@ export function StaffOrderDetailPage() {
 
         <div className="space-y-5">
           <div className="card space-y-2 p-5 text-sm">
-            <h2 className="font-bold">Khách hàng & giao hàng</h2>
+            <h2 className="font-medium">Khách hàng & giao hàng</h2>
             <p className="font-medium text-ink">
               {order.shippingAddress.recipientName ?? order.shippingAddress.receiverName ?? order.customerName ?? '—'}
             </p>
@@ -221,14 +225,14 @@ export function StaffOrderDetailPage() {
             {order.customerEmail && <p className="text-text-muted">{order.customerEmail}</p>}
             <p className="text-text-secondary">{addressText(order.shippingAddress) || '—'}</p>
             {order.note && (
-              <p className="rounded-lg bg-surface-muted p-3 text-text-secondary">
+              <p className="rounded-control bg-surface-muted p-3 text-text-secondary">
                 <span className="font-medium">Ghi chú:</span> {order.note}
               </p>
             )}
           </div>
 
           <div className="card space-y-2 p-5 text-sm">
-            <h2 className="font-bold">Thanh toán</h2>
+            <h2 className="font-medium">Thanh toán</h2>
             <div className="flex justify-between gap-3">
               <span className="text-text-muted">Phương thức</span>
               <span className="font-medium">{paymentMethod}</span>
@@ -243,7 +247,7 @@ export function StaffOrderDetailPage() {
 
           {order.statusHistory.length > 0 && (
             <div className="card space-y-3 p-5 text-sm">
-              <h2 className="font-bold">Lịch sử trạng thái</h2>
+              <h2 className="font-medium">Lịch sử trạng thái</h2>
               <ul className="space-y-2">
                 {order.statusHistory.map((entry, index) => (
                   <li key={index} className="flex justify-between gap-3">
@@ -267,6 +271,25 @@ export function StaffOrderDetailPage() {
         onConfirm={handleAdvance}
         onCancel={() => setConfirming(false)}
       />
+      {status !== 'CANCELLED' && (
+        <PrintSheet
+          title="Hóa đơn"
+          code={`Đơn ${order.code}`}
+          date={order.createdAt && new Date(order.createdAt).toLocaleDateString('vi-VN')}
+          info={[
+            ['Khách hàng', order.shippingAddress.recipientName ?? order.shippingAddress.receiverName ?? order.customerName],
+            ['Điện thoại', order.shippingAddress.phone ?? order.customerPhone],
+            ['Giao tới', addressText(order.shippingAddress)],
+            ['Thanh toán', [paymentMethod, paymentStatus].filter(Boolean).join(', ')],
+          ]}
+          rows={order.items.map((item) => ({ ...item, total: item.subtotal }))}
+          sums={[
+            ...(order.discount > 0 ? [['Tạm tính', order.subtotal], ['Giảm giá', -order.discount]] : []),
+            ['Tổng cộng', order.total],
+          ]}
+          foot="Phiếu này không thay cho hóa đơn giá trị gia tăng."
+        />
+      )}
     </section>
   )
 }

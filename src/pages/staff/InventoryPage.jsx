@@ -4,6 +4,7 @@ import { staffApi } from '../../api/staff'
 import { AdjustStockDialog } from '../../components/AdjustStockDialog'
 import { FormError } from '../../components/FormError'
 import { SearchIcon } from '../../components/Icons'
+import { ItemPicture } from '../../components/ItemPicture'
 import { Pagination } from '../../components/Pagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { LOW_STOCK_THRESHOLD, stockLevel } from '../../utils/inventory'
@@ -96,7 +97,7 @@ export function InventoryPage() {
   return (
     <section className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Tồn kho</h1>
+        <h1 className="text-2xl font-medium">Tồn kho</h1>
         <p className="mt-1 text-sm text-text-muted">
           Theo dõi số lượng và điều chỉnh khi nhập hoặc xuất hàng. Sắp hết: còn {LOW_STOCK_THRESHOLD} trở xuống.
         </p>
@@ -109,7 +110,7 @@ export function InventoryPage() {
           <input
             type="search"
             className="input pl-9"
-            placeholder="Tìm theo tên sản phẩm..."
+            placeholder="Tìm theo tên sản phẩm"
             value={keywordInput}
             onChange={(e) => setKeywordInput(e.target.value)}
           />
@@ -125,10 +126,10 @@ export function InventoryPage() {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-text-secondary">
           <input
             type="checkbox"
-            className="size-4 accent-brand-600"
+            className="size-5 accent-brand-600"
             checked={lowStock}
             onChange={(e) => updateParams({ lowStock: e.target.checked ? 'true' : '' })}
           />
@@ -137,7 +138,7 @@ export function InventoryPage() {
       </div>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-success-border bg-success-bg px-4 py-3 text-sm text-success-text">
+        <p role="status" className="rounded-control border border-success-border bg-success-bg px-4 py-3 text-sm text-success-text">
           {notice}
         </p>
       )}
@@ -154,7 +155,7 @@ export function InventoryPage() {
       {loading && (
         <div className="card space-y-3 p-5" aria-busy="true">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-12 animate-pulse rounded-lg bg-surface-muted" />
+            <div key={i} className="h-12 animate-pulse rounded-control bg-surface-muted" />
           ))}
         </div>
       )}
@@ -167,18 +168,14 @@ export function InventoryPage() {
         <ul className="card divide-y divide-border">
           {items.map((item) => (
             <li key={item.productId} className="flex flex-wrap items-center gap-4 px-4 py-3 text-sm sm:flex-nowrap">
-              {item.image ? (
-                <img src={item.image} alt="" className="size-12 shrink-0 rounded-lg border border-border object-contain" />
-              ) : (
-                <span className="size-12 shrink-0 rounded-lg bg-surface-muted" />
-              )}
+              <ItemPicture productId={item.productId} imageUrl={item.image} />
               <span className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
                 <span className="line-clamp-2 font-medium text-ink">{item.name}</span>
                 {item.category && <span className="text-xs text-text-muted">{item.category}</span>}
               </span>
               <span className="ml-16 flex flex-1 items-center gap-2 sm:ml-0 sm:flex-none sm:justify-end">
                 <StockBadge quantity={item.quantity} />
-                <span className="min-w-6 text-base font-bold sm:w-14 sm:text-right tabular-nums">{item.quantity}</span>
+                <span className="min-w-6 text-base font-semibold sm:w-14 sm:text-right tabular-nums">{item.quantity}</span>
               </span>
               <button
                 type="button"

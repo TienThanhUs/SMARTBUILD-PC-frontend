@@ -1,16 +1,22 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { catalogApi } from '../../api/catalog'
 import { orderApi } from '../../api/orders'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FormError } from '../../components/FormError'
 import { ItemPicture } from '../../components/ItemPicture'
 import { OrderProgress } from '../../components/OrderProgress'
 import { OrderStage } from '../../components/OrderStage'
+import { PrintSheet } from '../../components/PrintSheet'
+import { ReviewForm } from '../../components/ReviewForm'
+import { Stars } from '../../components/Stars'
 import { useToast } from '../../context/ToastContext'
 import { ORDER_STATUS_LABELS, normalizeOrderStatus } from '../../utils/orderStatus'
 import { shortNameOf } from '../../utils/part'
 import { formatDong } from '../../utils/pcBuild'
+import { printPage } from '../../utils/printPage'
+import { normalizeReviews } from '../../utils/reviews'
 
 // Dùng chung bộ trạng thái với Staff Portal (utils/orderStatus): backend có thể trả
 // mã tiếng Anh hoặc tiếng Việt (CHO_XAC_NHAN, DANG_LAP_RAP, DA_GIAO, DA_HUY).
@@ -24,7 +30,7 @@ const ASSEMBLY = {
   CANCELLED: { level: 0, poster: 'st0' },
 }
 const PAYMENT_LABELS = { COD: 'Trả khi nhận hàng', VNPAY: 'Trả qua VNPay' }
-const RATING_LABELS = ['Rất tệ', 'Chưa ổn', 'Tạm được', 'Hài lòng', 'Rất hài lòng']
+const PAYMENT_STATUS_LABELS = { PAID: 'Đã thanh toán', REFUNDED: 'Đã hoàn tiền' }
 
 function getItemProductId(item) {
   return item?.productId ?? item?.product_id ?? item?.itemId ?? item?.product?.id ?? item?.product?.productId ?? null
@@ -148,10 +154,9 @@ export function OrderDetailPage() {
   const [cancelError, setCancelError] = useState('')
   const [retry, setRetry] = useState(0)
   const [reviewItem, setReviewItem] = useState(null)
-  // Sản phẩm đã gửi đánh giá trong lần xem này (ẩn nút để không gửi trùng → 409).
-  const [reviewed, setReviewed] = useState({})
-  const [reviewRating, setReviewRating] = useState(5)
-  const [reviewComment, setReviewComment] = useState('')
+  const [reviews, setReviews] = useState({}) // productId → đánh giá của khách trong đơn này
+  const [reviewsReady, setReviewsReady] = useState(false)
+  const [deleting, setDeleting] = useState(null)
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewError, setReviewError] = useState('')
 
@@ -199,25 +204,38 @@ export function OrderDetailPage() {
     }
   }, [id, retry])
 
-  const submitReview = async (event) => {
-    event.preventDefault()
-    const productId = getItemProductId(reviewItem)
-    if (!productId) { setReviewError('Không tìm thấy mã sản phẩm để gửi đánh giá.'); return }
+  // Lấy lại các đánh giá khách đã viết cho đơn này.
+  const orderId = order?.status === 'DELIVERED' ? order.id : null
+  const reviewable = orderId === null ? '' : order.items.map(getItemProductId).filter((value) => value !== null).join(',')
+  useEffect(() => {
+    if (!reviewable) return
+    let active = true
+    Promise.allSettled(reviewable.split(',').map((productId) => catalogApi.getReviews(productId))).then((results) => {
+      if (!active) return
+      const mine = results
+        .flatMap((result) => (result.status === 'fulfilled' ? normalizeReviews(result.value).list : []))
+        .filter((review) => review.orderId === orderId)
+      setReviews(Object.fromEntries(mine.map((review) => [review.productId, review])))
+      setReviewsReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [reviewable, orderId])
+
+  const removeReview = async () => {
     setReviewBusy(true)
     setReviewError('')
     try {
-      await orderApi.createProductReview(productId, {
-        orderId: order?.id ?? Number(id),
-        rating: reviewRating,
-        comment: reviewComment.trim(),
-      })
-      toast('Đã gửi đánh giá của bạn.')
-      setReviewed((current) => ({ ...current, [productId]: { rating: reviewRating, comment: reviewComment.trim() } }))
-      setReviewItem(null)
-      setReviewComment('')
+      await orderApi.deleteProductReview(deleting.productId, deleting.id)
+      setReviews((current) => ({ ...current, [deleting.productId]: undefined }))
+      toast('Đã xóa đánh giá.')
     } catch (err) {
-      setReviewError(err.response?.data?.message ?? err.message ?? 'Không thể gửi đánh giá. Vui lòng thử lại.')
-    } finally { setReviewBusy(false) }
+      setReviewError(err.data?.message ?? err.message ?? 'Không thể xóa đánh giá.')
+    } finally {
+      setReviewBusy(false)
+      setDeleting(null)
+    }
   }
 
   const cancel = async () => {
@@ -294,13 +312,7 @@ export function OrderDetailPage() {
     ''
 
   const addressText = getAddressText(address)
-
-  const openReview = (item) => {
-    setReviewError('')
-    setReviewRating(5)
-    setReviewComment('')
-    setReviewItem(item)
-  }
+  const orderCode = order.orderCode ?? order.id ?? id
 
   return (
     <>
@@ -308,7 +320,7 @@ export function OrderDetailPage() {
         <OrderStage key={status} productIds={productIds} startAt={level} poster={poster} alt="Tiến độ ráp máy của đơn" />
         <div className="hall-text space-y-4">
           <p>
-            <Link to="/orders" className="link">Đơn #{order.orderCode ?? order.id ?? id}</Link>
+            <Link to="/orders" className="link">Đơn #{orderCode}</Link>
             {order.createdAt && <span className="block">Đặt lúc {new Date(order.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</span>}
           </p>
           <h1>{ORDER_STATUS_LABELS[status] ?? status}</h1>
@@ -324,10 +336,15 @@ export function OrderDetailPage() {
             {PAYMENT_LABELS[order.paymentMethod] && <span className="block">{PAYMENT_LABELS[order.paymentMethod]}</span>}
           </p>
           <FormError message={cancelError} />
-          {status === 'PENDING' && (
-            <button type="button" className="btn btn-line" disabled={busy} onClick={() => setConfirmCancel(true)}>
-              {busy ? 'Đang hủy...' : 'Hủy đơn hàng'}
-            </button>
+          {status !== 'CANCELLED' && (
+            <div className="actions">
+              <button type="button" className="btn btn-line" onClick={() => printPage(`Hóa đơn ${orderCode}`)}>In hóa đơn</button>
+              {status === 'PENDING' && (
+                <button type="button" className="btn btn-line" disabled={busy} onClick={() => setConfirmCancel(true)}>
+                  {busy ? 'Đang hủy...' : 'Hủy đơn hàng'}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -335,12 +352,13 @@ export function OrderDetailPage() {
       <section className="wrap page">
         <div className="max-w-4xl">
           <h2>{delivered ? 'Các món trong máy dùng tốt không?' : 'Trong đơn này'}</h2>
+          <FormError message={reviewError} className="mt-3 max-w-xl" />
           {items.length === 0 && <p className="lead mt-3">Đơn không có thông tin sản phẩm.</p>}
           <ul className="mt-4">
             {items.map((item, index) => {
               const productId = getItemProductId(item)
               const name = shortNameOf(getItemName(item))
-              const review = reviewed[productId]
+              const review = reviews[productId]
               const reviewing = reviewItem === item
               return (
                 <li key={item.id ?? index} className="line line-order">
@@ -348,60 +366,38 @@ export function OrderDetailPage() {
                   <div className="line-name">
                     <h3>{productId ? <Link to={`/products/${productId}`}>{name}</Link> : name}</h3>
                     <p className="muted">{item.quantity ?? 1} món, {formatDong(getItemTotal(item))}</p>
-                    {review && (
-                      <p className="good">
-                        Đã đánh giá: {RATING_LABELS[review.rating - 1]}, {review.rating} trên 5 sao
-                      </p>
+                    {review && !reviewing && (
+                      <div className="mt-1">
+                        <Stars value={Number(review.rating)} />
+                        {review.comment && <p>{review.comment}</p>}
+                      </div>
                     )}
                   </div>
-                  {delivered && productId && !review && !reviewing && (
+                  {delivered && productId && reviewsReady && !reviewing && (
                     <div className="line-side">
-                      <button type="button" className="btn btn-line btn-small" onClick={() => openReview(item)}>
-                        Đánh giá<span className="sr-only"> {name}</span>
+                      <button type="button" className="btn btn-line btn-small" onClick={() => setReviewItem(item)}>
+                        {review ? 'Sửa đánh giá' : 'Đánh giá'}<span className="sr-only"> {name}</span>
                       </button>
+                      {review && (
+                        <button type="button" className="link" onClick={() => setDeleting({ id: review.id, productId, name })}>
+                          Xóa<span className="sr-only"> đánh giá {name}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                   {reviewing && (
-                    <form onSubmit={submitReview} className="review-form" aria-label={`Đánh giá ${name}`}>
-                      <fieldset className="stars">
-                        <legend className="sr-only">Số sao</legend>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <label key={star} className={star <= reviewRating ? 'is-on' : ''}>
-                            <input
-                              type="radio"
-                              name="rating"
-                              value={star}
-                              className="sr-only"
-                              aria-label={`${star} sao`}
-                              checked={reviewRating === star}
-                              onChange={() => setReviewRating(star)}
-                            />
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />
-                            </svg>
-                          </label>
-                        ))}
-                        <b aria-hidden="true">{RATING_LABELS[reviewRating - 1]}</b>
-                      </fieldset>
-                      <div className="field">
-                        <label htmlFor="review-comment">Nhận xét</label>
-                        <textarea
-                          id="review-comment"
-                          required
-                          maxLength={1000}
-                          value={reviewComment}
-                          onChange={(event) => setReviewComment(event.target.value)}
-                          placeholder="Món này chạy thế nào, có ồn hay nóng không?"
-                        />
-                      </div>
-                      <FormError message={reviewError} />
-                      <div className="actions">
-                        <button type="submit" className="btn btn-small" disabled={reviewBusy || !reviewComment.trim()}>
-                          {reviewBusy ? 'Đang gửi...' : 'Gửi đánh giá'}
-                        </button>
-                        <button type="button" className="link" disabled={reviewBusy} onClick={() => setReviewItem(null)}>Để sau</button>
-                      </div>
-                    </form>
+                    <ReviewForm
+                      productId={productId}
+                      orderId={order.id}
+                      review={review}
+                      name={name}
+                      onSaved={(saved) => {
+                        setReviews((current) => ({ ...current, [productId]: { ...saved, productId } }))
+                        setReviewItem(null)
+                        toast(review ? 'Đã lưu đánh giá.' : 'Đã gửi đánh giá của bạn.')
+                      }}
+                      onCancel={() => setReviewItem(null)}
+                    />
                   )}
                 </li>
               )
@@ -409,6 +405,39 @@ export function OrderDetailPage() {
           </ul>
         </div>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title="Xóa đánh giá?"
+        message={deleting ? `Đánh giá của bạn về ${deleting.name} sẽ mất khỏi trang sản phẩm.` : ''}
+        confirmLabel="Xóa"
+        busy={reviewBusy}
+        onConfirm={removeReview}
+        onCancel={() => setDeleting(null)}
+      />
+      {status !== 'CANCELLED' && (
+        <PrintSheet
+          title="Hóa đơn"
+          code={`Đơn ${orderCode}`}
+          date={order.createdAt && new Date(order.createdAt).toLocaleDateString('vi-VN')}
+          info={[
+            ['Khách hàng', recipientName],
+            ['Điện thoại', phone],
+            ['Giao tới', addressText],
+            ['Thanh toán', [PAYMENT_LABELS[order.paymentMethod], PAYMENT_STATUS_LABELS[order.paymentStatus] ?? 'Chưa thanh toán'].filter(Boolean).join(', ')],
+          ]}
+          rows={items.map((item) => {
+            const quantity = Number(item.quantity ?? 1)
+            const total = getItemTotal(item)
+            return { name: getItemName(item), quantity, price: total / quantity, total }
+          })}
+          sums={[
+            ...(order.discountAmount > 0 ? [['Tạm tính', order.subtotal], ['Giảm giá', -order.discountAmount]] : []),
+            ['Tổng cộng', order.finalAmount],
+          ]}
+          foot="Phiếu này không thay cho hóa đơn giá trị gia tăng."
+        />
+      )}
 
       <ConfirmDialog
         open={confirmCancel}

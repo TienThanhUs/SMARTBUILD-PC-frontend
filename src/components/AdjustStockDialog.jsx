@@ -59,12 +59,12 @@ export function AdjustStockDialog({ item, onClose, onSave }) {
       onClick={(event) => {
         if (event.target === ref.current) close()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-card border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
     >
       {item && (
         <form className="space-y-4 p-6" onSubmit={handleSubmit} noValidate>
           <div>
-            <h2 id={titleId} className="font-bold">Điều chỉnh tồn kho</h2>
+            <h2 id={titleId} className="text-lg font-medium">Điều chỉnh tồn kho</h2>
             <p className="mt-1 line-clamp-2 text-sm text-text-muted">{item.name}</p>
           </div>
 
@@ -78,7 +78,7 @@ export function AdjustStockDialog({ item, onClose, onSave }) {
                 type="button"
                 role="radio"
                 aria-checked={mode === option.value}
-                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                className={`min-h-11 rounded-control border px-3 py-2 text-sm font-medium transition ${
                   mode === option.value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-border text-text-secondary'
                 }`}
                 onClick={() => setMode(option.value)}
@@ -116,7 +116,7 @@ export function AdjustStockDialog({ item, onClose, onSave }) {
             />
           </div>
 
-          <p className="rounded-xl bg-surface-muted px-4 py-3 text-sm">
+          <p className="rounded-control bg-surface-muted px-4 py-3 text-sm">
             Tồn hiện tại <strong>{current}</strong>
             {preview !== null && (
               <>

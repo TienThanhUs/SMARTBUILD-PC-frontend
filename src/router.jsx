@@ -16,6 +16,7 @@ import { ComparePage } from './pages/shop/ComparePage'
 import { CustomBuildPage } from './pages/shop/CustomBuildPage'
 import { CartPage } from './pages/shop/CartPage'
 import { CheckoutPage } from './pages/shop/CheckoutPage'
+import { FpsPage } from './pages/shop/FpsPage'
 import { HomePage } from './pages/shop/HomePage'
 import { OrderDetailPage } from './pages/shop/OrderDetailPage'
 import { OrderHistoryPage } from './pages/shop/OrderHistoryPage'
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
       { path: '/products/:id', element: <ProductDetailPage /> },
       { path: '/compare', element: <ComparePage /> },
       { path: '/ai-builder', element: <AiBuilderPage /> },
+      { path: '/fps', element: <FpsPage /> },
       { path: '/build', element: <CustomBuildPage /> },
       {
         element: <RequireAuth roles={[CUSTOMER]} />,

@@ -4,7 +4,7 @@ export function PlaceholderPage({ title, description, apis = [] }) {
   return (
     <section className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="text-2xl font-medium">{title}</h1>
         {description && <p className="mt-1 text-slate-600">{description}</p>}
       </div>
       <div className="card p-5">

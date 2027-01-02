@@ -53,7 +53,7 @@ export function ConfirmDialog({
             </span>
           )}
           <div className="min-w-0">
-            <h2 id={titleId} className="font-bold">{title}</h2>
+            <h2 id={titleId} className="text-lg font-medium">{title}</h2>
             {message && <p id={messageId} className="mt-1 text-sm text-text-muted">{message}</p>}
           </div>
         </div>

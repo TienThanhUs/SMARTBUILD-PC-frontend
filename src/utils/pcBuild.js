@@ -224,7 +224,7 @@ export function createPicker(parts) {
 
       for (const cpu of all('CPU')) {
         if (!fixed.CPU && strict && isGame && budget >= 18e6 && cpu.specs.cores < 6) continue
-        if (!fixed.CPU && strict && isGame && budget >= 40e6 && cpu.price < 6e6) continue
+        if (!fixed.CPU && strict && isGame && budget >= 40e6 && cpu.price < 4.5e6) continue
         for (const board of all('MAINBOARD')) {
           if (!fine({ CPU: cpu, MAINBOARD: board })) continue
           for (const ram of all('RAM')) {

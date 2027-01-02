@@ -1,0 +1,23 @@
+.print-sheet { display: none; }
+
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body:has(> .print-sheet) {
+    background: #fff;
+    > :not(.print-sheet) { display: none !important; }
+  }
+  .print-sheet {
+    display: block; color: #000; font-size: 11pt; line-height: 1.45;
+    header { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 12pt; border-bottom: 1.5pt solid #000; > b { font-size: 15pt; } > div { text-align: right; } }
+    h1 { font-size: 15pt; font-weight: 600; }
+    dl { margin-top: 12pt; div { display: flex; gap: 10pt; } dt { flex: none; width: 90pt; color: #444; } }
+    table { width: 100%; margin-top: 16pt; border-collapse: collapse; }
+    th, td { padding: 6pt 5pt; border-bottom: 0.5pt solid #999; text-align: left; vertical-align: top; }
+    th { font-weight: 600; border-bottom-color: #000; }
+    tr { break-inside: avoid; }
+    th:nth-child(n + 3), td:nth-child(n + 3) { text-align: right; white-space: nowrap; }
+    small { display: block; color: #444; font-size: 9pt; }
+    footer { margin-top: 20pt; color: #444; font-size: 9.5pt; }
+  }
+  .print-sums { width: 220pt; margin: 10pt 0 0 auto; break-inside: avoid; p { display: flex; justify-content: space-between; padding: 2pt 5pt; } p:last-child { margin-top: 3pt; padding-top: 5pt; border-top: 1pt solid #000; font-size: 13pt; font-weight: 600; } }
+}

@@ -5,6 +5,8 @@ import { FormError } from '../../components/FormError'
 import { PartPicture } from '../../components/PartPicture'
 import { PcStage } from '../../components/PcStage'
 import { ProductCard } from '../../components/ProductCard'
+import { ProductReviews } from '../../components/ProductReviews'
+import { Stars } from '../../components/Stars'
 import { usePartsCatalog } from '../../context/StudioContext'
 import { useToast } from '../../context/ToastContext'
 import { SAMPLE_BUILD } from '../../data/sampleBuild'
@@ -12,11 +14,11 @@ import { useBuyParts } from '../../hooks/useBuyParts'
 import { normalizeProduct } from '../../types/store'
 import { isDemoId, toPart } from '../../utils/part'
 import { SLOT_BY_KEY, conflictsOf, errorsOf, formatDong } from '../../utils/pcBuild'
+import { normalizeReviews } from '../../utils/reviews'
 import { specRows } from '../../utils/specLabels'
 
 // Món cần chọn cùng với món đang xem: xem CPU thì gợi ý mainboard, xem VGA thì gợi ý case...
 const MATE_OF = { CPU: 'MAINBOARD', MAINBOARD: 'CPU', RAM: 'MAINBOARD', GPU: 'CASE', CASE: 'GPU', PSU: 'GPU', COOLER: 'CPU' }
-const RATING_LABELS = ['Rất tệ', 'Chưa ổn', 'Tạm được', 'Hài lòng', 'Rất hài lòng']
 
 const soloOptions = (slot) => ({
   solo: slot,
@@ -26,16 +28,7 @@ const soloOptions = (slot) => ({
   spin: slot !== 'CASE',
 })
 
-function normalizeReviews(data) {
-  const result = data?.data ?? data
-
-  if (Array.isArray(result)) return result
-  if (Array.isArray(result?.reviews)) return result.reviews
-  if (Array.isArray(result?.items)) return result.items
-  if (Array.isArray(result?.content)) return result.content
-
-  return []
-}
+const NO_REVIEWS = normalizeReviews([])
 
 export function ProductDetailPage() {
   const { id } = useParams()
@@ -46,11 +39,12 @@ export function ProductDetailPage() {
 
   const [status, setStatus] = useState('loading')
   const [detail, setDetail] = useState(null)
-  const [reviews, setReviews] = useState([])
+  const [reviews, setReviews] = useState(NO_REVIEWS)
   const [reviewsStatus, setReviewsStatus] = useState('loading')
   const [error, setError] = useState('')
   const [reviewsError, setReviewsError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
+  const [reviewsTick, setReviewsTick] = useState(0) // tăng khi khách vừa sửa, xóa đánh giá
   const [view, setView] = useState('solo')
 
   // Đổi sản phẩm hoặc bấm "Thử lại" thì đưa trang về trạng thái đang tải ngay khi render,
@@ -63,7 +57,7 @@ export function ProductDetailPage() {
     setView('solo')
     setDetail(null)
     setError('')
-    setReviews([])
+    setReviews(NO_REVIEWS)
     setReviewsStatus('loading')
     setReviewsError('')
   }
@@ -115,33 +109,32 @@ export function ProductDetailPage() {
       }
     }
 
-    async function loadReviews() {
-      try {
-        const response = await catalogApi.getReviews(id)
-
-        if (!active) return
-
-        setReviews(normalizeReviews(response))
-        setReviewsStatus('success')
-      } catch (err) {
-        if (!active) return
-
-        setReviewsError(
-          err.data?.message ??
-          err.message ??
-          'Không thể tải đánh giá sản phẩm.'
-        )
-        setReviewsStatus('error')
-      }
-    }
-
     loadProduct()
-    loadReviews()
 
     return () => {
       active = false
     }
   }, [id, demo, reloadCount])
+
+  useEffect(() => {
+    if (demo) return
+    let active = true
+    catalogApi.getReviews(id).then(
+      (response) => {
+        if (!active) return
+        setReviews(normalizeReviews(response))
+        setReviewsStatus('success')
+      },
+      (err) => {
+        if (!active) return
+        setReviewsError(err.data?.message ?? err.message ?? 'Không thể tải đánh giá sản phẩm.')
+        setReviewsStatus('error')
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [id, demo, reloadCount, reviewsTick])
 
   const handleRetry = useCallback(() => {
     setReloadCount((count) => count + 1)
@@ -242,6 +235,11 @@ export function ProductDetailPage() {
             {categoryName}
           </Link>
           <h1>{info.name}</h1>
+          {reviews.total > 0 && (
+            <a href="#danh-gia" className="rated">
+              <Stars value={reviews.average} /> {reviews.total} đánh giá
+            </a>
+          )}
           <div>
             <p className="price">{formatDong(info.price)}</p>
             <p className={canAddToCart ? 'muted' : 'bad'}>{stockText}</p>
@@ -280,26 +278,12 @@ export function ProductDetailPage() {
         </div>
       </div>
 
-      <section className="wrap section">
-        <h2>Đánh giá{reviews.length > 0 && ` (${reviews.length})`}</h2>
+      <section className="wrap section" id="danh-gia">
+        <h2>Đánh giá</h2>
         {reviewsStatus === 'loading' && <p className="muted mt-3">Đang tải đánh giá...</p>}
         {reviewsStatus === 'error' && <FormError message={reviewsError} className="mt-4 max-w-xl" />}
-        {reviewsStatus === 'success' && reviews.length === 0 && (
-          <p className="lead mt-3">Chưa có đánh giá. Bạn có thể đánh giá sau khi nhận hàng, ở trang đơn hàng.</p>
-        )}
-        {reviews.length > 0 && (
-          <ul className="reviews">
-            {reviews.map((review, index) => {
-              const rating = Math.max(0, Math.min(5, Math.round(Number(review.rating) || 0)))
-              return (
-                <li key={review.id ?? index}>
-                  <h3>{review.userFullName || review.user?.fullName || 'Khách hàng'}</h3>
-                  {rating > 0 && <p className="muted">{RATING_LABELS[rating - 1]}, {rating} trên 5 sao</p>}
-                  {review.comment && <p>{review.comment}</p>}
-                </li>
-              )
-            })}
-          </ul>
+        {reviewsStatus === 'success' && (
+          <ProductReviews productId={info.id} reviews={reviews} onChanged={() => setReviewsTick((tick) => tick + 1)} />
         )}
       </section>
 

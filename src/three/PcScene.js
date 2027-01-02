@@ -1012,6 +1012,8 @@ diffuseColor.rgb*=mix(gc,uG[2],gf*${k ? '.2' : '.55'});`,
       let q = b[this.solo + solo + this.build.case]
       if (!q) {
         const x = new THREE.Box3()
+        // khung cha chưa vẽ lần nào thì matrixWorld còn cũ, hộp bị lệch và món hiện lệch khỏi khung
+        this.scene.updateMatrixWorld()
         solo.forEach((n) => this.parts[n].o.visible && x.expandByObject(this.parts[n].o))
         const c = x.getCenter(V(0, 0, 0)),
           z = x.getSize(V(0, 0, 0))

@@ -86,7 +86,7 @@ export function PaymentResultPage() {
     return (
       <ResultPage
         assembled
-        title="Thanh toán thành công!"
+        title="Thanh toán thành công"
         text="Đơn hàng đang chờ cửa hàng xác nhận."
         details={details}
         actions={nextSteps}

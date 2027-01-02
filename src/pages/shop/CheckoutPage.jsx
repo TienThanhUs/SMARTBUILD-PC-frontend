@@ -26,7 +26,7 @@ function OrderPlaced({ order }) {
   return (
     <section className="hall placed">
       <div className="hall-text">
-        <h1>Đặt hàng thành công!</h1>
+        <h1>Đặt hàng thành công</h1>
         <p className="lead">
           {order.code && <>Đơn #{order.code}. </>}Bạn trả {formatDong(order.total)} khi nhận hàng. Đơn đang chờ cửa hàng xác nhận.
         </p>

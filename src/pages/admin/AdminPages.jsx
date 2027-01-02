@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { XIcon } from '../../components/Icons'
 import { Pagination } from '../../components/Pagination'
 import { SpecFields } from '../../components/SpecFields'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { buildDateRange, shortPeriod, validateCoupon } from '../../utils/admin'
+import { buildDateRange, fillTimeline, shortPeriod, toLocalInput, validateCoupon } from '../../utils/admin'
 import { formatCurrencyVND, formatDateTime } from '../../utils/format'
+import { ORDER_STATUS_LABELS } from '../../utils/orderStatus'
+import { PAYMENT_METHOD_LABELS } from '../../utils/payment'
 import { buildSpecs, missingSpecs, specInputName } from '../../utils/specForm'
 import { specLabel } from '../../utils/specLabels'
 
@@ -69,7 +73,7 @@ function PageHeading({ title, description, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-ink">{title}</h1>
+        <h1 className="text-2xl font-medium text-ink">{title}</h1>
         {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
       </div>
       {action}
@@ -103,10 +107,10 @@ function DataTable({ columns, rows, empty = 'Chưa có dữ liệu.' }) {
   return (
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[650px] text-left text-sm">
-        <thead className="bg-surface-muted text-xs uppercase text-text-muted">
+        <thead className="bg-surface-muted text-sm text-text-muted">
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className="px-4 py-3 font-semibold">
+              <th key={column.key} scope="col" className="px-4 py-3 font-medium">
                 {column.label}
               </th>
             ))}
@@ -146,11 +150,13 @@ function Field({ label, children }) {
 }
 
 const PRODUCT_PAGE_SIZE = 20
+const USER_PAGE_SIZE = 20
+const ROLE_LABELS = { CUSTOMER: 'Khách hàng', STAFF: 'Nhân viên', ADMIN: 'Quản trị' }
 
 const PRODUCT_STATUS_LABELS = { ACTIVE: 'Đang bán', OUT_OF_STOCK: 'Hết hàng', INACTIVE: 'Tạm ẩn', DISCONTINUED: 'Ngừng bán' }
 
 const inputClass =
-  'min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
+  'min-h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
 
 function Modal({ title, onClose, children }) {
   const ref = useRef(null)
@@ -173,18 +179,18 @@ function Modal({ title, onClose, children }) {
       onMouseDown={(event) => {
         if (event.target === ref.current) onClose()
       }}
-      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
+      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-card border border-border bg-surface p-0 text-ink shadow-xl open:animate-pop-in"
     >
       <div className="p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
+          <h2 id={titleId} className="text-lg font-medium text-ink">{title}</h2>
           <button
             type="button"
             aria-label="Đóng hộp thoại"
-            className="inline-flex size-11 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted"
+            className="inline-flex size-11 items-center justify-center rounded-control text-text-muted hover:bg-surface-muted"
             onClick={onClose}
           >
-            ✕
+            <XIcon className="size-4" />
           </button>
         </div>
         {children}
@@ -237,14 +243,13 @@ export function AdminDashboardPage() {
   const revenue = Number(data?.totalRevenue ?? 0)
   const orders = Number(data?.totalOrders ?? 0)
   const average = Number(data?.averageOrderValue ?? (orders ? revenue / orders : 0))
-  const series = Array.isArray(data?.timeline) ? data.timeline : []
+  const series = fillTimeline(Array.isArray(data?.timeline) ? data.timeline : [], buildDateRange(range))
   const topProducts = Array.isArray(data?.topProducts) ? data.topProducts : []
 
   return (
     <div className="space-y-6">
       <PageHeading
-        title="Dashboard doanh thu"
-        description="Tổng quan kết quả kinh doanh của SmartBuild PC."
+        title="Doanh thu"
         action={
           <div className="w-full sm:w-52">
           <select
@@ -266,51 +271,39 @@ export function AdminDashboardPage() {
 
       {!loading && !error && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Metric title="Tổng doanh thu" value={formatCurrencyVND(revenue)} />
             <Metric title="Tổng đơn hàng" value={orders.toLocaleString('vi-VN')} />
             <Metric title="Giá trị đơn trung bình" value={formatCurrencyVND(average)} />
+            <Metric title="Sản phẩm sắp hết hàng" value={Number(data?.lowStockCount ?? 0).toLocaleString('vi-VN')}>
+              {Number(data?.lowStockCount) > 0 && (
+                <Link to="/staff/inventory?lowStock=true" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4">
+                  Xem trong kho
+                </Link>
+              )}
+            </Metric>
           </div>
 
-          <section className="card p-5">
-            <h2 className="font-bold text-ink">Doanh thu theo thời gian</h2>
-            {series.length ? (
-              <div className={`mt-5 flex h-64 items-end border-b border-border px-2 ${series.length > 45 ? 'gap-px' : series.length > 12 ? 'gap-0.5 sm:gap-1' : 'gap-2'}`}>
-                {series.map((point, index) => {
-                  const amount = Number(point.revenue ?? 0)
-                  const max = Math.max(...series.map((entry) => Number(entry.revenue ?? 0)), 1)
-                  const label = point.period ?? ''
-                  return (
-                    <div
-                      key={label || index}
-                      className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                    >
-                      <span className="hidden w-0 justify-center whitespace-nowrap text-[10px] text-text-muted group-hover:flex">
-                        {formatCurrencyVND(amount)}
-                      </span>
-                      <div
-                        title={`${label}: ${formatCurrencyVND(amount)} (${point.orderCount ?? 0} đơn)`}
-                        className="w-full max-w-12 rounded-t bg-brand-600"
-                        style={{ height: `${Math.max(4, (amount / max) * 190)}px` }}
-                      />
-                      {/* Nhiều cột thì chỉ ghi vài mốc, nhãn dài hơn cột vẫn nằm trên một dòng. */}
-                      <span className="flex h-4 w-0 justify-center whitespace-nowrap text-[10px] text-text-muted">
-                        {index % Math.ceil(series.length / 6) === 0 ? shortPeriod(label) : ''}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <p className="mt-5 rounded-lg bg-surface-muted p-8 text-center text-sm text-text-muted">
-                Chưa có dữ liệu biểu đồ trong khoảng thời gian này.
-              </p>
-            )}
-          </section>
+          <RevenueChart series={series} />
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <BarList
+              title="Đơn theo trạng thái"
+              rows={Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => ({ label, value: Number(data?.ordersByStatus?.[key] ?? 0) }))}
+              format={(value) => `${value.toLocaleString('vi-VN')} đơn`}
+              empty="Chưa có đơn trong khoảng thời gian này."
+            />
+            <BarList
+              title="Doanh thu theo cách thanh toán"
+              rows={Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => ({ label, value: Number(data?.revenueByPaymentMethod?.[key] ?? 0) }))}
+              format={formatCurrencyVND}
+              empty="Chưa có doanh thu trong khoảng thời gian này."
+            />
+          </div>
 
           {topProducts.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-bold text-ink">Sản phẩm bán chạy</h2>
+              <h2 className="font-medium text-ink">Sản phẩm bán chạy</h2>
               <DataTable
                 rows={topProducts}
                 columns={[
@@ -336,11 +329,90 @@ export function AdminDashboardPage() {
   )
 }
 
-function Metric({ title, value }) {
+function RevenueChart({ series }) {
+  const [hovered, setHovered] = useState(null)
+  const amountOf = (point) => Number(point.revenue ?? 0)
+  const best = series.reduce((top, point) => (amountOf(point) > amountOf(top) ? point : top), series[0])
+  const shown = hovered ?? best
+  const hasSales = Boolean(best) && amountOf(best) > 0
+
+  return (
+    <section className="card p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-medium text-ink">Doanh thu theo thời gian</h2>
+        {hasSales && (
+          <p className="text-sm tabular-nums text-text-muted">
+            {hovered ? '' : 'Cao nhất '}
+            {shortPeriod(shown.period)}: <span className="font-medium text-ink">{formatCurrencyVND(amountOf(shown))}</span>, {shown.orderCount ?? 0} đơn
+          </p>
+        )}
+      </div>
+      {hasSales ? (
+        <div
+          className={`mt-5 flex h-64 items-end border-b border-border ${series.length > 45 ? 'gap-px' : 'gap-0.5 sm:gap-1'}`}
+          onMouseLeave={() => setHovered(null)}
+        >
+          {series.map((point, index) => (
+            <div
+              key={point.period}
+              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+              onMouseEnter={() => setHovered(amountOf(point) ? point : null)}
+            >
+              <div
+                className={`w-full max-w-12 rounded-t ${point === shown ? 'bg-brand-600' : 'bg-border-strong'}`}
+                style={{ height: `${amountOf(point) ? Math.max(4, (amountOf(point) / amountOf(best)) * 210) : 0}px` }}
+              />
+              {/* Nhiều cột thì chỉ ghi vài mốc, nhãn dài hơn cột vẫn nằm trên một dòng. */}
+              <span className="flex h-5 w-0 justify-center whitespace-nowrap text-xs text-text-muted">
+                {index % Math.ceil(series.length / 6) === Math.floor(Math.ceil(series.length / 6) / 2) ? shortPeriod(point.period) : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-5 rounded-control bg-surface-muted p-8 text-center text-sm text-text-muted">
+          Chưa có doanh thu trong khoảng thời gian này.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function BarList({ title, rows, format, empty }) {
+  const total = rows.reduce((sum, row) => sum + row.value, 0)
+  return (
+    <section className="card p-5">
+      <h2 className="font-medium text-ink">{title}</h2>
+      {total > 0 ? (
+        <ul className="mt-4 space-y-4 text-sm">
+          {rows.map((row) => (
+            <li key={row.label}>
+              <div className="flex justify-between gap-3">
+                <span className="text-text-secondary">{row.label}</span>
+                <span className="tabular-nums text-ink">
+                  <span className="font-medium">{format(row.value)}</span>
+                  <span className="ml-2 inline-block w-10 text-right text-text-muted">{Math.round((row.value / total) * 100)}%</span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-sm bg-surface-muted">
+                <div className="h-full rounded-sm bg-brand-600" style={{ width: `${(row.value / total) * 100}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 rounded-control bg-surface-muted p-8 text-center text-sm text-text-muted">{empty}</p>
+      )}
+    </section>
+  )
+}
+
+function Metric({ title, value, children }) {
   return (
     <div className="card p-5">
       <p className="text-sm text-text-muted">{title}</p>
-      <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{value}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums text-ink">{value}</p>
+      {children}
     </div>
   )
 }
@@ -448,7 +520,7 @@ export function AdminProductsPage() {
   return (
     <div className="space-y-5">
       <PageHeading
-        title="Quản lý sản phẩm"
+        title="Sản phẩm"
         action={
           <button
             type="button"
@@ -724,7 +796,7 @@ export function AdminCategoriesPage() {
   return (
     <div className="space-y-5">
       <PageHeading
-        title="Quản lý danh mục"
+        title="Danh mục"
         action={
           <button
             type="button"
@@ -816,7 +888,8 @@ export function AdminCategoriesPage() {
 
 export function AdminCouponsPage() {
   const { items, loading, error, refresh } = useAdminList(() => adminApi.getCoupons({ page: 0, size: 100 }))
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(null) // {} tạo mới, hoặc mã đang sửa
+  const [confirmDelete, setConfirmDelete] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -838,16 +911,31 @@ export function AdminCouponsPage() {
       usageLimit: Math.max(1, Number(raw.usageLimit || 1)),
       validFrom: new Date(raw.validFrom).toISOString(),
       validUntil: new Date(raw.validUntil).toISOString(),
-      isActive: true,
+      isActive: editing.isActive ?? true,
     }
     setBusy(true)
     try {
-      await adminApi.createCoupon(body)
-      setEditing(false)
+      if (editing.id) await adminApi.updateCoupon(editing.id, body)
+      else await adminApi.createCoupon(body)
+      setEditing(null)
       refresh()
     } catch (err) {
       setActionError(messageOf(err))
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeCoupon() {
+    setActionError('')
+    setBusy(true)
+    try {
+      await adminApi.deleteCoupon(confirmDelete.id)
+      refresh()
+    } catch (err) {
+      setActionError(messageOf(err))
+    } finally {
+      setConfirmDelete(null)
       setBusy(false)
     }
   }
@@ -865,18 +953,17 @@ export function AdminCouponsPage() {
   return (
     <div className="space-y-5">
       <PageHeading
-        title="Quản lý coupon"
-        description="Tạo mã giảm giá và bật/tắt chương trình khuyến mãi."
+        title="Mã giảm giá"
         action={
           <button
             type="button"
             className="btn-primary"
             onClick={() => {
               setActionError('')
-              setEditing(true)
+              setEditing({})
             }}
           >
-            + Tạo coupon
+            + Tạo mã giảm giá
           </button>
         }
       />
@@ -885,7 +972,7 @@ export function AdminCouponsPage() {
       {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={items}
         columns={[
-          { key: 'code', label: 'Mã coupon' },
+          { key: 'code', label: 'Mã' },
           {
             key: 'discountType',
             label: 'Loại giảm',
@@ -898,6 +985,11 @@ export function AdminCouponsPage() {
               r.discountType === 'PERCENTAGE'
                 ? `${r.discountValue}%`
                 : formatCurrencyVND(Number(r.discountValue ?? 0)),
+          },
+          {
+            key: 'usedCount',
+            label: 'Đã dùng',
+            render: (r) => `${r.usedCount ?? 0}/${r.usageLimit ?? '∞'}`,
           },
           {
             key: 'validFrom',
@@ -923,73 +1015,121 @@ export function AdminCouponsPage() {
             key: 'actions',
             label: 'Thao tác',
             render: (r) => (
-              <button
-                type="button"
-                className="min-h-11 px-1 font-medium text-brand-700 hover:underline"
-                onClick={() => toggle(r)}
-              >
-                {r.isActive ? 'Tắt' : 'Bật'}
-              </button>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  className="min-h-11 px-1 font-medium text-brand-700 hover:underline"
+                  onClick={() => {
+                    setActionError('')
+                    setEditing(r)
+                  }}
+                >
+                  Sửa
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 px-1 font-medium text-brand-700 hover:underline"
+                  onClick={() => toggle(r)}
+                >
+                  {r.isActive ? 'Tắt' : 'Bật'}
+                </button>
+                {/* Mã đã có đơn dùng thì backend không cho xóa, chỉ tắt được. */}
+                {!r.usedCount && (
+                  <button
+                    type="button"
+                    className="min-h-11 px-1 font-medium text-error-text hover:underline"
+                    onClick={() => {
+                      setActionError('')
+                      setConfirmDelete(r)
+                    }}
+                  >
+                    Xóa
+                  </button>
+                )}
+              </div>
             ),
           },
         ]}
       />}
       {editing && (
-        <Modal title="Tạo coupon" onClose={() => setEditing(false)}>
+        <Modal title={editing.id ? 'Sửa mã giảm giá' : 'Tạo mã giảm giá'} onClose={() => setEditing(null)}>
           <form onSubmit={save} className="space-y-3">
             {actionError && <Notice error={actionError} />}
-            <Field label="Mã coupon">
-              <input required name="code" placeholder="VD: SUMMER2026" className={inputClass} />
+            <Field label="Mã">
+              <input required name="code" defaultValue={editing.code ?? ''} placeholder="VD: SUMMER2026" className={inputClass} />
             </Field>
             <Field label="Loại giảm giá">
-              <select name="discountType" className={inputClass}>
+              <select name="discountType" defaultValue={editing.discountType ?? 'PERCENTAGE'} className={inputClass}>
                 <option value="PERCENTAGE">Theo phần trăm</option>
                 <option value="FIXED_AMOUNT">Số tiền cố định</option>
               </select>
             </Field>
             <Field label="Giá trị giảm">
-              <input required min="1" type="number" name="discountValue" className={inputClass} />
+              <input required min="1" type="number" name="discountValue" defaultValue={editing.discountValue ?? ''} className={inputClass} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Đơn tối thiểu">
-                <input min="0" type="number" name="minOrderValue" defaultValue="0" className={inputClass} />
+                <input min="0" type="number" name="minOrderValue" defaultValue={editing.minOrderValue ?? 0} className={inputClass} />
               </Field>
               <Field label="Giảm tối đa">
-                <input min="0" type="number" name="maxDiscountAmount" className={inputClass} />
+                <input min="0" type="number" name="maxDiscountAmount" defaultValue={editing.maxDiscountAmount ?? ''} className={inputClass} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Ngày bắt đầu">
-                <input required type="datetime-local" name="validFrom" className={inputClass} />
+                <input required type="datetime-local" name="validFrom" defaultValue={toLocalInput(editing.validFrom)} className={inputClass} />
               </Field>
               <Field label="Ngày kết thúc">
-                <input required type="datetime-local" name="validUntil" className={inputClass} />
+                <input required type="datetime-local" name="validUntil" defaultValue={toLocalInput(editing.validUntil)} className={inputClass} />
               </Field>
             </div>
             <Field label="Giới hạn lượt dùng">
-              <input required min="1" type="number" name="usageLimit" defaultValue="100" className={inputClass} />
+              <input required min={Math.max(1, editing.usedCount ?? 0)} type="number" name="usageLimit" defaultValue={editing.usageLimit ?? 100} className={inputClass} />
             </Field>
             <div className="flex justify-end gap-2">
-              <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>
+              <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
                 Hủy
               </button>
               <button type="submit" disabled={busy} className="btn-primary">
-                {busy ? 'Đang tạo...' : 'Tạo coupon'}
+                {busy ? 'Đang lưu...' : editing.id ? 'Lưu mã' : 'Tạo mã'}
               </button>
             </div>
           </form>
         </Modal>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title="Xác nhận xóa mã giảm giá"
+        message={confirmDelete ? `Xóa mã ${confirmDelete.code}?` : ''}
+        confirmLabel="Xác nhận xóa"
+        busy={busy}
+        onConfirm={removeCoupon}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   )
 }
 
 export function AdminUsersPage() {
-  const { items, loading, error, refresh } = useAdminList(() => adminApi.getUsers({ page: 0, size: 100 }))
+  const [filters, setFilters] = useState({ keyword: '', role: '', active: '', page: 0 })
+  const keyword = useDebouncedValue(filters.keyword.trim())
+  const params = { ...filters, keyword, size: USER_PAGE_SIZE }
+  const { items, pageInfo, loading, error, refresh } = useAdminList(
+    () => adminApi.getUsers(params),
+    JSON.stringify(params),
+  )
+  const filter = (patch) => setFilters((current) => ({ ...current, ...patch, page: 0 }))
+  const isFiltering = Boolean(filters.keyword || filters.role || filters.active)
   const [actionError, setActionError] = useState('')
   const [pending, setPending] = useState(null) // { user, role } đổi quyền | { user } khóa tài khoản
   const [busy, setBusy] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
   const { user: me } = useAuth()
+  // Đổi vai trò khi đang lọc có thể làm trang cuối hết người.
+  const lastPage = Math.max(0, pageInfo.totalPages - 1)
+  if (!loading && !error && filters.page > lastPage) setFilters({ ...filters, page: lastPage })
+
   // Tự khóa hoặc tự hạ quyền là mất luôn đường vào trang quản trị.
   const isMe = (r) => Boolean(me) && (r.id ?? r.userId) === (me.id ?? me.userId)
 
@@ -1013,6 +1153,23 @@ export function AdminUsersPage() {
     }
   }
 
+  async function createUser(event) {
+    event.preventDefault()
+    const body = Object.fromEntries(new FormData(event.currentTarget).entries())
+    if (body.password.length < 8) return setCreateError('Mật khẩu cần ít nhất 8 ký tự.')
+    setCreateError('')
+    setBusy(true)
+    try {
+      await adminApi.createUser({ ...body, isActive: true })
+      setCreating(false)
+      refresh()
+    } catch (err) {
+      setCreateError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function confirmPending() {
     setBusy(true)
     if (pending.role) await changeRole(pending.user, pending.role)
@@ -1024,13 +1181,53 @@ export function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <PageHeading
-        title="Quản lý tài khoản"
-        description="Theo dõi người dùng và phân quyền CUSTOMER, STAFF, ADMIN."
+        title="Tài khoản"
+        action={
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setCreateError('')
+              setCreating(true)
+            }}
+          >
+            + Tạo tài khoản
+          </button>
+        }
       />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Field label="Tìm tài khoản">
+            <input
+              type="search"
+              className={inputClass}
+              placeholder="Tên, email hoặc số điện thoại"
+              value={filters.keyword}
+              onChange={(event) => filter({ keyword: event.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="Vai trò">
+          <select className={inputClass} value={filters.role} onChange={(event) => filter({ role: event.target.value })}>
+            <option value="">Tất cả vai trò</option>
+            {Object.entries(ROLE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Trạng thái">
+          <select className={inputClass} value={filters.active} onChange={(event) => filter({ active: event.target.value })}>
+            <option value="">Tất cả trạng thái</option>
+            <option value="true">Hoạt động</option>
+            <option value="false">Đã khóa</option>
+          </select>
+        </Field>
+      </div>
       {actionError && <Notice error={actionError} />}
       <Notice error={error} loading={loading} retry={refresh} />
       {(items.length > 0 || (!loading && !error)) && <DataTable
         rows={items}
+        empty={isFiltering ? 'Không có tài khoản nào khớp bộ lọc.' : undefined}
         columns={[
           { key: 'fullName', label: 'Họ tên', render: (r) => r.fullName ?? r.name ?? '—' },
           { key: 'email', label: 'Email' },
@@ -1046,9 +1243,9 @@ export function AdminUsersPage() {
                 disabled={isMe(r)}
                 onChange={(event) => setPending({ user: r, role: event.target.value })}
               >
-                <option value="CUSTOMER">CUSTOMER</option>
-                <option value="STAFF">STAFF</option>
-                <option value="ADMIN">ADMIN</option>
+                <option value="CUSTOMER">Khách hàng</option>
+                <option value="STAFF">Nhân viên</option>
+                <option value="ADMIN">Quản trị</option>
               </select>
             ),
           },
@@ -1079,13 +1276,60 @@ export function AdminUsersPage() {
           },
         ]}
       />}
+      {!error && (
+        <div className="space-y-2">
+          <p className="text-sm text-text-muted" aria-live="polite">
+            {loading ? '' : `${pageInfo.totalElements.toLocaleString('vi-VN')} tài khoản`}
+          </p>
+          <Pagination
+            page={filters.page}
+            totalPages={pageInfo.totalPages}
+            disabled={loading}
+            onChange={(page) => setFilters((current) => ({ ...current, page }))}
+          />
+        </div>
+      )}
+      {creating && (
+        <Modal title="Tạo tài khoản" onClose={() => setCreating(false)}>
+          <form onSubmit={createUser} className="space-y-3">
+            {createError && <Notice error={createError} />}
+            <Field label="Họ tên">
+              <input name="fullName" required maxLength={100} className={inputClass} />
+            </Field>
+            <Field label="Email">
+              <input name="email" type="email" required maxLength={150} autoComplete="off" className={inputClass} />
+            </Field>
+            <Field label="Số điện thoại">
+              <input name="phone" type="tel" pattern="[0-9+\-\s]{8,20}" className={inputClass} />
+            </Field>
+            <Field label="Mật khẩu">
+              <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+            </Field>
+            <Field label="Vai trò">
+              <select name="role" defaultValue="STAFF" className={inputClass}>
+                <option value="STAFF">Nhân viên</option>
+                <option value="ADMIN">Quản trị</option>
+                <option value="CUSTOMER">Khách hàng</option>
+              </select>
+            </Field>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-ghost" onClick={() => setCreating(false)}>
+                Hủy
+              </button>
+              <button type="submit" disabled={busy} className="btn-primary">
+                {busy ? 'Đang tạo...' : 'Tạo tài khoản'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
       <ConfirmDialog
         open={Boolean(pending)}
         title={pending?.role ? 'Xác nhận đổi vai trò' : 'Xác nhận khóa tài khoản'}
         message={
           pending
             ? pending.role
-              ? `Đổi vai trò của ${pending.user.email} thành ${pending.role}?`
+              ? `Đổi vai trò của ${pending.user.email} thành ${ROLE_LABELS[pending.role]}?`
               : `${pending.user.email} sẽ không đăng nhập được cho tới khi mở khóa.`
             : ''
         }

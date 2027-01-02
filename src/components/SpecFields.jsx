@@ -9,7 +9,7 @@ export function SpecFields({ category, oldCategory, specs, inputClass }) {
   const extras = specRows(extraSpecs(specs, category, oldCategory))
 
   return (
-    <fieldset className="rounded-xl border border-border p-4">
+    <fieldset className="rounded-control border border-border p-4">
       <legend className="px-1 text-sm font-semibold text-ink">Thông số kỹ thuật</legend>
       {fields.length === 0 ? (
         <p className="text-sm text-text-muted">
