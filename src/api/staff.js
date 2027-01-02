@@ -105,7 +105,8 @@ export const staffApi = {
 
   async getInventory({ page = 0, size = 20, categoryId, keyword, lowStock } = {}) {
     const response = await apiClient.get('/staff/inventory', {
-      params: cleanParams({ page, size, categoryId, keyword, lowStock }),
+      // backend lỗi 500 khi thiếu sortBy nên luôn gửi kèm
+      params: cleanParams({ page, size, categoryId, keyword, lowStock, sortBy: lowStock ? 'stockQuantity' : 'id' }),
     })
     return unwrapList(response.data, normalizeInventoryItem)
   },

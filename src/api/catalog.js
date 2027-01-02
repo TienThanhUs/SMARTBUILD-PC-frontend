@@ -9,5 +9,5 @@ export const catalogApi = {
   getCategories: () => apiClient.get('/categories').then((r) => r.data),
   getProducts: (params) => apiClient.get('/products', { params }).then((r) => r.data),
   getProduct: (id) => apiClient.get(`/products/${id}`).then((r) => r.data),
-  getReviews: (id) => apiClient.get(`/products/${id}/reviews`).then((r) => r.data),
+  getReviews: (id) => apiClient.get(`/products/${id}/reviews`, { params: { size: 100 } }).then((r) => r.data),
 }

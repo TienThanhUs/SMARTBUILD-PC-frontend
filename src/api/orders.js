@@ -47,4 +47,13 @@ export const orderApi = {
     const response = await apiClient.post(`/products/${productId}/reviews`, body)
     return response.data?.data ?? response.data
   },
+
+  async updateProductReview(productId, reviewId, { rating, comment }) {
+    const response = await apiClient.put(`/products/${productId}/reviews/${reviewId}`, { rating, comment })
+    return response.data?.data ?? response.data
+  },
+
+  async deleteProductReview(productId, reviewId) {
+    await apiClient.delete(`/products/${productId}/reviews/${reviewId}`)
+  },
 }

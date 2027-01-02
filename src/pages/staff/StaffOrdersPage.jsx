@@ -72,8 +72,7 @@ export function StaffOrdersPage() {
   return (
     <section className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Quản lý đơn hàng</h1>
-        <p className="mt-1 text-sm text-text-muted">Xem và xử lý đơn hàng của khách.</p>
+        <h1 className="text-2xl font-medium">Đơn hàng</h1>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Lọc theo trạng thái">
@@ -83,7 +82,7 @@ export function StaffOrdersPage() {
             type="button"
             role="tab"
             aria-selected={status === tab.value}
-            className={`min-h-11 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`min-h-11 whitespace-nowrap rounded-control border px-3.5 py-1.5 text-sm font-medium transition ${
               status === tab.value
                 ? 'border-brand-600 bg-brand-600 text-on-brand'
                 : 'border-border bg-surface text-text-secondary hover:border-border-strong'
@@ -102,7 +101,7 @@ export function StaffOrdersPage() {
           <input
             type="search"
             className="input pl-9"
-            placeholder="Tìm theo mã đơn, tên khách..."
+            placeholder="Tìm theo mã đơn, tên khách"
             value={keywordInput}
             onChange={(e) => setKeywordInput(e.target.value)}
           />
@@ -129,7 +128,7 @@ export function StaffOrdersPage() {
       {loading && (
         <div className="card space-y-3 p-5" aria-busy="true">
           {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="h-10 animate-pulse rounded-lg bg-surface-muted" />
+            <div key={i} className="h-10 animate-pulse rounded-control bg-surface-muted" />
           ))}
         </div>
       )}
@@ -143,20 +142,20 @@ export function StaffOrdersPage() {
           <div className="card hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Danh sách đơn hàng của khách hàng</caption>
-              <thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted">
+              <thead className="border-b border-border bg-surface-muted text-text-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">Mã đơn</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Ngày đặt</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Thanh toán</th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">Tổng tiền</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Mã đơn</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Khách hàng</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Ngày đặt</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Thanh toán</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">Tổng tiền</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {orders.map((order) => (
                   <tr key={order.id} className="transition hover:bg-surface-muted">
-                    <td className="px-4 py-3 font-semibold">
+                    <td className="px-4 py-3 font-medium">
                       <Link to={`/staff/orders/${order.id}`} className="text-brand-600 hover:underline">
                         #{order.code}
                       </Link>
@@ -164,7 +163,7 @@ export function StaffOrdersPage() {
                     <td className="px-4 py-3">{order.customerName || '—'}</td>
                     <td className="px-4 py-3 text-text-muted">{formatDateTime(order.createdAt)}</td>
                     <td className="px-4 py-3">{PAYMENT_METHOD_LABELS[order.paymentMethod] ?? (order.paymentMethod || '—')}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatCurrencyVND(order.total)}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatCurrencyVND(order.total)}</td>
                     <td className="px-4 py-3">
                       <OrderStatusBadge status={order.rawStatus} />
                     </td>

@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { checkBuildCompatibility } from '../../api/aiBuilder'
 import { BuildPlan } from '../../components/BuildPlan'
 import { BuilderHeader } from '../../components/BuilderHeader'
 import { BuilderStage } from '../../components/BuilderStage'
 import { FormError } from '../../components/FormError'
 import { PartPicture } from '../../components/PartPicture'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { PrintSheet } from '../../components/PrintSheet'
+import { SavedBuildsDialog } from '../../components/SavedBuildsDialog'
 import { SwapDialog } from '../../components/SwapDialog'
 import { MAX_BUDGET, MIN_BUDGET, usePartsCatalog } from '../../context/StudioContext'
 import { useToast } from '../../context/ToastContext'
 import { hintFor } from '../../data/presets'
 import { useBuyParts } from '../../hooks/useBuyParts'
+import { useSavedBuilds } from '../../hooks/useSavedBuilds'
 import {
-  SLOTS, SLOT_BY_KEY, checkBuild, conflictsOf, formatDong, formatTrieu, specLine, totalPrice,
+  PURPOSES, SLOTS, SLOT_BY_KEY, checkBuild, conflictsOf, formatDong, formatTrieu, specLine, totalPrice,
 } from '../../utils/pcBuild'
+import { printPage } from '../../utils/printPage'
+import { buildCode, readBuildCode } from '../../utils/savedBuilds'
 
 const scrollMode = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 const without = (list, key) => list.filter((item) => item !== key)
@@ -39,6 +45,12 @@ export function CustomBuildPage() {
   const [active, setActive] = useState(undefined) // undefined: tự chọn bước kế, null: không mở bước nào
   const [clash, setClash] = useState(null) // { part, problems, swaps }
   const [swapping, setSwapping] = useState(null)
+  const { saved, save, remove: removeSaved } = useSavedBuilds()
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [replacing, setReplacing] = useState(null) // { build, name } chờ khách đồng ý thay máy đang ráp
+  const [shareLink, setShareLink] = useState('') // chỉ hiện khi trình duyệt không cho chép
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [today] = useState(() => new Date().toLocaleDateString('vi-VN'))
 
   const ready = catalog.status === 'ready'
   const checks = useMemo(() => checkBuild(build), [build])
@@ -121,6 +133,52 @@ export function CustomBuildPage() {
     setActive('CPU')
     window.scrollTo({ top: 0, behavior: scrollMode() })
   }
+
+  const openBuild = (next, name) => {
+    studio.replaceBuild(next)
+    setClash(null)
+    setActive(undefined)
+    setSavedOpen(false)
+    setReplacing(null)
+    toast(name ? `Đã mở ${name}` : 'Đã mở máy được gửi')
+  }
+  // Máy đang ráp chưa lưu thì hỏi trước khi thay.
+  const code = buildCode(build)
+  const isSaved = saved.some((item) => item.code === code)
+  const askOpen = (next, name) => {
+    setSavedOpen(false)
+    if (code && !isSaved) setReplacing({ build: next, name })
+    else openBuild(next, name)
+  }
+
+  // Link bạn bè gửi: /build?may=12.34.56. Đọc xong thì bỏ khỏi địa chỉ.
+  const sharedCode = searchParams.get('may')
+  const openShared = useEffectEvent(() => {
+    setSearchParams({}, { replace: true })
+    const shared = readBuildCode(sharedCode, byId)
+    if (!Object.keys(shared.build).length) toast('Link này không còn món nào đang bán')
+    else if (buildCode(shared.build) !== code) {
+      askOpen(shared.build, '')
+      if (shared.missing) toast(`${shared.missing} món trong link không còn bán`)
+    }
+  })
+  useEffect(() => {
+    if (!ready || !sharedCode) return
+    const timer = setTimeout(openShared)
+    return () => clearTimeout(timer)
+  }, [ready, sharedCode])
+
+  const share = async () => {
+    const link = `${window.location.origin}/build?may=${code}`
+    try {
+      await navigator.clipboard.writeText(link)
+      setShareLink('')
+      toast('Đã chép link máy này')
+    } catch {
+      setShareLink(link)
+    }
+  }
+
   const fillRest = () => {
     const full = picker.fill(budget * 1e6, purpose, build)
     if (!full) {
@@ -215,7 +273,24 @@ export function CustomBuildPage() {
                   Điền sẵn {chosen.length ? 'các món còn lại' : 'cả máy'}
                 </button>
               )}
-              {chosen.length > 0 && <button type="button" className="link" onClick={restart}>Làm lại từ đầu</button>}
+              {(chosen.length > 0 || saved.length > 0) && (
+                <button type="button" className="btn btn-line btn-small" onClick={() => setSavedOpen(true)}>
+                  {chosen.length > 0 && !isSaved ? 'Lưu máy' : 'Máy đã lưu'}{saved.length > 0 && ` (${saved.length})`}
+                </button>
+              )}
+              {chosen.length > 0 && (
+                <>
+                  <button type="button" className="btn btn-line btn-small" onClick={share}>Chép link gửi bạn</button>
+                  <button type="button" className="btn btn-line btn-small" onClick={() => printPage('Báo giá SmartBuild PC')}>In báo giá</button>
+                  <button type="button" className="link" onClick={restart}>Làm lại từ đầu</button>
+                </>
+              )}
+            </div>
+          )}
+          {shareLink && (
+            <div className="field mt-3">
+              <label htmlFor="share-link">Chép link này gửi bạn</label>
+              <input id="share-link" readOnly value={shareLink} onFocus={(event) => event.target.select()} />
             </div>
           )}
 
@@ -237,7 +312,7 @@ export function CustomBuildPage() {
           <FormError message={buyError} className="mt-4" />
           <div className="pay-line">
             <p>
-              <BuildState noDisplay={noDisplay} chosen={chosen} openSlots={openSlots} complete={!missing.length} />
+              <BuildState errors={checks.filter((item) => !item.ok)} noDisplay={noDisplay} chosen={chosen} openSlots={openSlots} complete={!missing.length} />
               <b>{formatDong(toBuy.reduce((sum, part) => sum + part.price, 0))}</b>
             </p>
             <button type="button" className="btn" disabled={!toBuy.length || buying} onClick={buyBuild}>
@@ -254,6 +329,40 @@ export function CustomBuildPage() {
           build={build}
           onPick={install}
           onClose={() => setSwapping(null)}
+        />
+      )}
+      {savedOpen && (
+        <SavedBuildsDialog
+          build={build}
+          defaultName={`Máy ${PURPOSES[purpose].label.toLowerCase()} ${formatTrieu(totalPrice(build))}`}
+          saved={saved}
+          onSave={save}
+          onOpen={(next, item) => askOpen(next, item.name)}
+          onRemove={removeSaved}
+          onClose={() => setSavedOpen(false)}
+        />
+      )}
+      <ConfirmDialog
+        open={Boolean(replacing)}
+        tone="primary"
+        title={replacing?.name ? `Mở ${replacing.name}?` : 'Mở máy được gửi?'}
+        message={replacing ? `${Object.keys(replacing.build).length} món, ${formatDong(totalPrice(replacing.build))}. Máy bạn đang ráp chưa lưu và sẽ bị thay.` : ''}
+        confirmLabel="Mở máy"
+        cancelLabel="Giữ máy đang ráp"
+        onConfirm={() => openBuild(replacing.build, replacing.name)}
+        onCancel={() => setReplacing(null)}
+      />
+      {chosen.length > 0 && (
+        <PrintSheet
+          title="Báo giá cấu hình"
+          date={today}
+          rows={chosen.map((slot) => {
+            const part = build[slot.key]
+            const price = owned.includes(slot.key) ? 0 : part.price
+            return { name: part.name, note: price ? '' : 'Khách đã có', quantity: 1, price, total: price }
+          })}
+          sums={[['Tổng cộng', toBuy.reduce((sum, part) => sum + part.price, 0)]]}
+          foot="Giá tại thời điểm in, có thể thay đổi khi đặt hàng."
         />
       )}
     </>
@@ -452,7 +561,8 @@ function CheckRow({ item }) {
   )
 }
 
-function BuildState({ noDisplay, chosen, openSlots, complete }) {
+function BuildState({ errors, noDisplay, chosen, openSlots, complete }) {
+  if (errors.length) return <span className="bad">{errors[0].title}: {errors[0].detail}</span>
   if (noDisplay) return <span className="bad">CPU này không có đồ họa tích hợp, thiếu VGA thì không lên hình</span>
   if (!chosen.length) return 'Chưa chọn món nào'
   if (openSlots.length > 2) return `Còn trống ${openSlots.length} món`

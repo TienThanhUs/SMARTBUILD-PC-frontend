@@ -13,7 +13,7 @@ export function OrderStatusBadge({ status }) {
   const key = normalizeOrderStatus(status)
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center whitespace-nowrap rounded border px-2.5 py-0.5 text-xs font-medium ${
         TONES[key] ?? TONES.CANCELLED
       }`}
     >

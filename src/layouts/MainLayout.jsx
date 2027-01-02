@@ -9,10 +9,10 @@ import { useStudio } from '../context/StudioContext'
 import { ToastProvider } from '../context/ToastContext'
 import { DEMO_MESSAGE } from '../utils/part'
 
-// "Ráp máy" gồm hai trang: máy ráp sẵn (/ai-builder) và tự ráp từng món (/build).
+// "Ráp máy" gồm ba trang: máy ráp sẵn (/ai-builder), tự ráp từng món (/build) và xem FPS (/fps).
 const NAV_ITEMS = [
   { to: '/products', label: 'Linh kiện' },
-  { to: '/ai-builder', label: 'Ráp máy', also: '/build' },
+  { to: '/ai-builder', label: 'Ráp máy', also: ['/build', '/fps'] },
   { to: '/orders', label: 'Đơn hàng', customerOnly: true },
 ]
 
@@ -36,7 +36,7 @@ export function MainLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={({ isActive }) => topLink(isActive || location.pathname === item.also)}
+                className={({ isActive }) => topLink(isActive || item.also?.includes(location.pathname))}
               >
                 {item.label}
               </NavLink>

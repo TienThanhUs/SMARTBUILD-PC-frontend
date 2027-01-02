@@ -44,12 +44,21 @@ export const adminApi = {
   async createCoupon(body) {
     return unwrap(await apiClient.post('/admin/coupons', body))
   },
+  async updateCoupon(id, body) {
+    return unwrap(await apiClient.put(`/admin/coupons/${id}`, body))
+  },
+  async deleteCoupon(id) {
+    return unwrap(await apiClient.delete(`/admin/coupons/${id}`))
+  },
   async updateCouponStatus(id, isActive) {
     return unwrap(await apiClient.patch(`/admin/coupons/${id}/status`, { isActive }))
   },
   async getUsers(params = {}) {
     const response = await apiClient.get('/admin/users', { params: clean(params) })
     return unwrapList(response.data)
+  },
+  async createUser(body) {
+    return unwrap(await apiClient.post('/admin/users', clean(body)))
   },
   async updateUserRole(id, role) {
     return unwrap(await apiClient.patch(`/admin/users/${id}/role`, { role }))

@@ -61,9 +61,9 @@ export function artOf(part) {
 
 // Ảnh trong dữ liệu mẫu là ảnh kho ngẫu nhiên của Unsplash, không đúng linh kiện, nên thay bằng hình dựng.
 // Khi backend có ảnh sản phẩm thật thì dùng ảnh đó.
-export function pictureOf(part) {
+export function pictureOf(part, drawn = artOf(part)) {
   const url = part?.imageUrl
-  return url && !/images\.unsplash\.com/.test(url) ? url : artUrl(artOf(part))
+  return url && !/images\.unsplash\.com/.test(url) ? url : artUrl(drawn)
 }
 
 // Chữ khắc trên nắp CPU trong hình dựng.

@@ -11,7 +11,7 @@ const STAFF_ITEMS = [
 ]
 
 const ADMIN_ITEMS = [
-  { to: '/admin/dashboard', label: 'Dashboard' },
+  { to: '/admin/dashboard', label: 'Doanh thu' },
   { to: '/admin/categories', label: 'Danh mục' },
   { to: '/admin/products', label: 'Sản phẩm' },
   { to: '/admin/coupons', label: 'Mã giảm giá' },
@@ -19,14 +19,14 @@ const ADMIN_ITEMS = [
 ]
 
 const linkClass = ({ isActive }) =>
-  `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `flex min-h-11 items-center whitespace-nowrap rounded-control px-3 py-2 text-sm font-medium transition ${
     isActive ? 'bg-white text-black' : 'text-slate-200 hover:bg-white/10 hover:text-white'
   }`
 
 function SidebarGroup({ title, items }) {
   return (
     <div>
-      <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">{title}</p>
+      <p className="px-3 pb-1 text-sm text-slate-300">{title}</p>
       <div className="flex gap-1 md:block md:space-y-1">
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} className={linkClass}>

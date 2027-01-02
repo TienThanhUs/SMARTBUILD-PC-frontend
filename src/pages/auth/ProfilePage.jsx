@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { authApi } from '../../api/auth'
 import { orderApi } from '../../api/orders'
 import { useAuth } from '../../auth/AuthContext'
@@ -7,10 +7,13 @@ import { ROLES } from '../../auth/roles'
 import { FormError } from '../../components/FormError'
 import { OrderProgress } from '../../components/OrderProgress'
 import { PcStage } from '../../components/PcStage'
+import { SavedBuildList } from '../../components/SavedBuildList'
 import { usePartsCatalog } from '../../context/StudioContext'
+import { useSavedBuilds } from '../../hooks/useSavedBuilds'
 import { ORDER_STATUS_LABELS, normalizeOrder } from '../../utils/orderStatus'
 import { artUrl } from '../../utils/partArt'
 import { formatDong, totalPrice } from '../../utils/pcBuild'
+import { buildCode } from '../../utils/savedBuilds'
 
 const STAGE_OPTIONS = { fit: 1 }
 const ROLE_LABELS = { [ROLES.CUSTOMER]: 'Khách hàng', [ROLES.STAFF]: 'Nhân viên', [ROLES.ADMIN]: 'Quản trị' }
@@ -87,6 +90,7 @@ export function ProfilePage() {
         <div className="me">
           <div>
             <MyBuild />
+            <SavedBuilds />
             <LastOrder />
           </div>
           <div>
@@ -130,6 +134,25 @@ function MyBuild() {
         </p>
         <Link to="/build" className="btn">{count ? 'Mở máy' : 'Ráp máy'}</Link>
       </div>
+    </section>
+  )
+}
+
+function SavedBuilds() {
+  const { build } = usePartsCatalog()
+  const { saved, remove } = useSavedBuilds()
+  const navigate = useNavigate()
+  if (!saved.length) return null
+
+  return (
+    <section className="me-box">
+      <h2>Máy đã lưu</h2>
+      <SavedBuildList
+        saved={saved}
+        currentCode={buildCode(build)}
+        onOpen={(_, item) => navigate(`/build?may=${item.code}`)}
+        onRemove={remove}
+      />
     </section>
   )
 }
